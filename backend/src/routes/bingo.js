@@ -20,12 +20,14 @@ router.get("/bingos", requireOrganizer, BingoController.getAllBingos);
 router.get("/bingos/search", BingoController.findBingoByField);
 router.post("/bingos/sangBingo", requireAuth, BingoController.sangBingo);
 router.get("/bingos/:id", BingoController.getBingoById);
+// Formulario público para que terceros (p. ej. empresas de un evento) aporten
+// un valor al bingo. El controlador valida y limita lo que se guarda.
+router.post("/bingos/:id/addBingoValue", BingoController.addBingoValue);
 
 // --- Anfitrión: solo el dueño de la sala ---
 router.put("/bingos/:id/ballots", ...owner, BingoController.addBallotToHistory);
 router.post("/bingos/:id/end", ...owner, BingoController.markGameEnd);
 router.put("/bingos/:id/capacity", ...owner, BingoController.updateBingoCapacity);
-router.post("/bingos/:id/addBingoValue", ...owner, BingoController.addBingoValue);
 router.put("/bingos/:id", ...owner, stripProtectedFields("bingo_code"), BingoController.updateBingo);
 router.delete("/bingos/:id", ...owner, BingoController.deleteBingo);
 

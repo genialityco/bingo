@@ -3,6 +3,12 @@ import Bingo from "../models/bingo";
 import sendResponse from "../utils/sendResponse";
 const customEmitter = require("../utils/eventEmitter");
 const { uniqueCode } = require("../utils/codes");
+const { Types } = require("mongoose");
+
+// Límites del formulario público de aportes.
+const MAX_CARTON_VALUE = 80;
+const MAX_BALLOT_VALUE = 300;
+const MAX_PUBLIC_VALUES = 500;
 
 class BingoController {
   // POST /bingos - Crea una sala del organizador autenticado.
@@ -110,11 +116,38 @@ class BingoController {
     }
   }
 
-  // POST /bingos/:id/addValue - Actualizar una sala
+  // POST /bingos/:id/addBingoValue - Formulario público para aportar un valor.
+  // Solo acepta texto (nombre para el cartón y descripción para la balota),
+  // con largo máximo y un tope de valores por sala. No devuelve el bingo, que
+  // contiene lo que aportaron los demás.
   async addBingoValue(req, res) {
     try {
-      const bingo = await BingoServices.addBingoValue(req.params.id, req.body);
-      sendResponse(res, 200, bingo, "Bingo updated successfully");
+      const { carton_value, ballot_value } = req.body || {};
+      if (
+        typeof carton_value !== "string" || !carton_value.trim() ||
+        typeof ballot_value !== "string" || !ballot_value.trim()
+      ) {
+        return sendResponse(res, 400, null, "Faltan el nombre y la información.");
+      }
+      if (carton_value.length > MAX_CARTON_VALUE || ballot_value.length > MAX_BALLOT_VALUE) {
+        return sendResponse(res, 400, null, "El texto es demasiado largo.");
+      }
+      if (!Types.ObjectId.isValid(req.params.id)) {
+        return sendResponse(res, 404, null, "Bingo not found");
+      }
+      const bingo = await Bingo.findById(req.params.id, { bingo_values: 1 }).lean();
+      if (!bingo) return sendResponse(res, 404, null, "Bingo not found");
+      if ((bingo.bingo_values || []).length >= MAX_PUBLIC_VALUES) {
+        return sendResponse(res, 400, null, "Este bingo ya no acepta más registros.");
+      }
+
+      await BingoServices.addBingoValue(req.params.id, {
+        carton_type: "default",
+        carton_value: carton_value.trim(),
+        ballot_type: "default",
+        ballot_value: ballot_value.trim(),
+      });
+      sendResponse(res, 200, { ok: true }, "Información enviada.");
     } catch (error) {
       sendResponse(res, 500, null, error.message);
     }

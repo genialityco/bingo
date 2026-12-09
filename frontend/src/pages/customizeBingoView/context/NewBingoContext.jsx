@@ -2,9 +2,8 @@ import React, { createContext, useState } from "react";
 
 export const NewBingoContext = createContext();
 
-export const NewBingoContextProvider = (props) => {
-  //estado creación de un objeto del carton del bingo personalizado
-  const [bingo, setBingo] = useState({
+// Estado inicial de un bingo o plantilla nuevos.
+const emptyBingo = () => ({
     name: "",
     rules: "",
     creator_id: null,
@@ -31,7 +30,14 @@ export const NewBingoContextProvider = (props) => {
       },
     ],
     dimensions: "",
-  });
+});
+
+export const NewBingoContextProvider = (props) => {
+  //estado creación de un objeto del carton del bingo personalizado
+  const [bingo, setBingo] = useState(emptyBingo);
+
+  // Vuelve al estado vacío (al abrir "Nueva plantilla" después de editar otro bingo).
+  const resetBingo = () => setBingo(emptyBingo());
 
   // Función para modificar el estado del bingo
   const updateBingo = (updatedData) => {
@@ -39,7 +45,7 @@ export const NewBingoContextProvider = (props) => {
   };
 
   return (
-    <NewBingoContext.Provider value={{ bingo, updateBingo }}>
+    <NewBingoContext.Provider value={{ bingo, updateBingo, resetBingo }}>
       {props.children}
     </NewBingoContext.Provider>
   );

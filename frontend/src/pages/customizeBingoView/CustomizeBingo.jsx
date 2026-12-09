@@ -1,4 +1,4 @@
-import { Typography, Alert } from "@material-tailwind/react";
+import { Alert } from "@material-tailwind/react";
 import DimensionsBingoCard from "./components/DimensionsBingoCard/DimensionsBingoCard";
 import AppearanceCard from "./components/AppearanceBingo/AppearanceCard";
 import CardAssigment from "./components/CardAssigment/CardAssigment";
@@ -24,10 +24,10 @@ import {
 // Editor de una sala (/organizador/bingos/:id/editar) o de una plantilla
 // (/organizador/plantillas/:id/editar, /organizador/plantillas/nueva).
 const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
-  const { bingo, updateBingo } = useContext(NewBingoContext);
+  const { bingo, updateBingo, resetBingo } = useContext(NewBingoContext);
   const { showLoading, hideLoading } = useLoading();
-  const [newBingoCreated, setNewBingoCreated] = useState(null);
   const [modifiedBingoTemplate, setModifiedBingoTemplate] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const { bingoId } = useParams();
   // Los componentes hijos esperan "true" o null (antes venía de la URL).
@@ -55,7 +55,9 @@ const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
     if (bingoId) {
       getTemplateByIdToEdit();
     } else {
-      setNewBingoCreated({});
+      // Plantilla nueva: no arrastrar los datos del último bingo editado.
+      resetBingo();
+      setModifiedBingoTemplate(null);
     }
   }, [bingoId]);
 
@@ -75,6 +77,11 @@ const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
   //crea un template del bingo
   const handleOnClickSendBingoCreated = async (e) => {
     e.preventDefault();
+    if (!modifiedBingoTemplate) {
+      triggerAlert("red", "Configura el bingo antes de crear la plantilla.");
+      return;
+    }
+    setSaving(true);
     try {
       // copia del objeto bingo para realizar cambios sin mutarlo directamente
       let updatedBingo = { ...modifiedBingoTemplate };
@@ -85,20 +92,17 @@ const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
       // Promesas para cargar imágenes de cartón y balota
       await handleBingoValuesImageUploads(updatedBingo.bingo_values);
 
-      const response = await bingoTemplateServices.createBingo(
-        modifiedBingoTemplate
-      );
-      const { status, message } = response;
-
-      if (status === "success") {
-        alert(message);
-      }
+      // (Antes llamaba a bingoTemplateServices.createBingo, que no existe.)
+      await bingoTemplateServices.createTemplate(modifiedBingoTemplate);
       navigate("/organizador");
     } catch (error) {
       console.log("Error en el envio de la configuración del bingo", error);
-      alert(
-        "Hubo un error al enviar la configuración del bingo. Por favor, intenta nuevamente."
+      triggerAlert(
+        "red",
+        "No se pudo crear la plantilla. Por favor, intenta nuevamente."
       );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -113,6 +117,11 @@ const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
   //actualizar bingo
   const handleSendUpdateTemplateBingo = async (e) => {
     e.preventDefault();
+    if (!modifiedBingoTemplate) {
+      triggerAlert("lightBlue", "No hay cambios para guardar.");
+      return;
+    }
+    setSaving(true);
     try {
       // copia del objeto bingo para realizar cambios sin mutarlo directamente
       let updatedBingo = { ...modifiedBingoTemplate };
@@ -152,16 +161,9 @@ const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
       let message =
         "Hubo un error al enviar la configuración del bingo. Por favor, intenta nuevamente.";
       triggerAlert(color, message);
+    } finally {
+      setSaving(false);
     }
-  };
-
-  // Hacer una plantilla publica
-  const publishTemplate = (status) => {
-    const updateIsPublic = {
-      ...modifiedBingoTemplate,
-      is_public: status,
-    };
-    setModifiedBingoTemplate(updateIsPublic);
   };
 
   const deleteBingo = async () => {
@@ -233,21 +235,15 @@ const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
           {alertData.message}
         </Alert>
       )}
-      <Typography variant="h3" color="blue-gray" className=" text-center">
-        Personaliza tu bingo
-      </Typography>
-
-      {modifiedBingoTemplate && (
-        <CustomBingoViewHeader
-          handleSendUpdateTemplateBingo={handleSendUpdateTemplateBingo}
-          isPublish={modifiedBingoTemplate.is_public}
-          publishTemplate={publishTemplate}
-          deleteBingo={deleteBingo}
-          deleteTemplate={deleteTemplate}
-          bingoId={bingoId}
-          isTemplate={isTemplate}
-        />
-      )}
+      <CustomBingoViewHeader
+        name={modifiedBingoTemplate?.name || bingo?.name}
+        isTemplate={!!isTemplateProp}
+        isNew={!bingoId}
+        bingoId={bingoId}
+        saving={saving}
+        onSave={bingoId ? handleSendUpdateTemplateBingo : handleOnClickSendBingoCreated}
+        onDelete={isTemplateProp ? deleteTemplate : deleteBingo}
+      />
       <CustomBingoTabs data={data} />
     </div>
   );

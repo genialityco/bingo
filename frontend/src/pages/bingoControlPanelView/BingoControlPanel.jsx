@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeftIcon, PencilSquareIcon } from "@heroicons/react/24/solid";
 import {
   Card,
   CardBody,
@@ -135,6 +136,9 @@ export const BingoControlPanel = () => {
   };
 
   const restartBingo = async () => {
+    if (!window.confirm("¿Reiniciar el bingo? Se borrarán todas las balotas que han salido para todos los jugadores.")) {
+      return;
+    }
     try {
       const updateData = { history_of_ballots: [] };
       await bingoServices.updateBingo(
@@ -247,20 +251,37 @@ export const BingoControlPanel = () => {
       className="flex flex-col w-full bg-gray-300 p-2"
       style={backgroundStyle}
     >
-      {/* <section className="mb-1 text-center">
-        <Card className="w-full opacity-0">
-          <CardBody className="flex flex-col items-center justify-center">
-            <Typography variant="h4">Panel de control</Typography>
-            <Typography>{bingo?.name}</Typography>
-          </CardBody>
-        </Card>
-        <Card className="w-full opacity-0">
-          <CardBody className="flex flex-col items-center justify-center">
-            <Typography variant="h4">Panel de control</Typography>
-            <Typography>{bingo?.name}</Typography>
-          </CardBody>
-        </Card>
-      </section> */}
+      {/* Barra del anfitrión: volver, nombre, código de sala y configurar */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/95 px-4 py-3 shadow">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/organizador"
+            aria-label="Volver a Mis bingos"
+            className="rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+          >
+            <ArrowLeftIcon className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-green-700">Dirigiendo el bingo</p>
+            <h1 className="truncate text-lg font-bold text-gray-900">{bingo?.name}</h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {bingo?.bingo_code && (
+            <div className="rounded-lg bg-gray-100 px-3 py-1.5 text-center">
+              <span className="block text-[10px] uppercase tracking-wide text-gray-500">Código de sala</span>
+              <span className="font-mono text-xl font-bold tracking-widest text-gray-900">{bingo.bingo_code}</span>
+            </div>
+          )}
+          <Link
+            to={`/organizador/bingos/${bingoId}/editar`}
+            className="flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+          >
+            <PencilSquareIcon className="h-4 w-4" />
+            Configurar
+          </Link>
+        </div>
+      </div>
 
       <div className="flex flex-1 flex-col gap-0 md:flex-row md:justify-between opacity-85">
         {/* Sección izquierda para la balota actual */}

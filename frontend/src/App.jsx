@@ -25,9 +25,6 @@ const LegacyGame = () => <Navigate to={`/jugar/${useParams().bingoCode}`} replac
 const LegacyHost = () => (
   <Navigate to={`/organizador/bingos/${useParams().bingoId}/jugar`} replace />
 );
-const LegacyAddValue = () => (
-  <Navigate to={`/organizador/bingos/${useParams().bingoId}/valores`} replace />
-);
 const LegacyCustomize = () => {
   const [params] = useSearchParams();
   const id = params.get("bingoId");
@@ -63,14 +60,15 @@ function App() {
           <Route path="/organizador/plantillas/:bingoId/editar" element={organizer(<CustomizeBingo isTemplate />)} />
           <Route path="/organizador/bingos/:bingoId/editar" element={organizer(<CustomizeBingo />)} />
           <Route path="/organizador/bingos/:bingoId/jugar" element={organizer(<BingoControlPanel />)} />
-          <Route path="/organizador/bingos/:bingoId/valores" element={organizer(<BingoAddValue />)} />
+
+          {/* Formulario público para aportar valores a un bingo (p. ej. empresas de un evento) */}
+          <Route path="/bingo/:bingoId/addValue" element={<BingoAddValue />} />
 
           <Route path="/balotera" element={<LotteryMachine />} />
 
           {/* URLs anteriores */}
           <Route path="/bingo-game/:bingoCode/:bingoId" element={<LegacyGame />} />
           <Route path="/play-bingo/:bingoId" element={<LegacyHost />} />
-          <Route path="/bingo/:bingoId/addValue" element={<LegacyAddValue />} />
           <Route path="/customize-bingo" element={<LegacyCustomize />} />
           <Route path="/list-bingos" element={<Navigate to="/organizador" replace />} />
           <Route path="/lotto-machine" element={<Navigate to="/balotera" replace />} />
