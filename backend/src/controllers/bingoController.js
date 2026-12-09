@@ -1,12 +1,19 @@
 import BingoServices from "../services/bingo.service";
+import Bingo from "../models/bingo";
 import sendResponse from "../utils/sendResponse";
 const customEmitter = require("../utils/eventEmitter");
+const { uniqueCode } = require("../utils/codes");
 
 class BingoController {
-  // POST /bingos - Crear una nueva sala
+  // POST /bingos - Crea una sala del organizador autenticado.
+  // El código de sala lo genera el servidor.
   async createBingo(req, res) {
     try {
-      const bingo = await BingoServices.createBingo(req.body);
+      const bingo = await BingoServices.createBingo({
+        ...req.body,
+        creator_id: req.user.uid,
+        bingo_code: await uniqueCode(Bingo, "bingo_code"),
+      });
       sendResponse(res, 201, bingo, "Bingo created successfully");
     } catch (error) {
       sendResponse(res, 500, null, error.message);
@@ -30,15 +37,11 @@ class BingoController {
   async findBingoByField(req, res) {
     try {
       const { field, value } = req.query;
-      if (!field || !value) {
-        return sendResponse(
-          res,
-          400,
-          null,
-          "Missing field or value in query parameters."
-        );
+      // Solo por código de sala: es lo único que conoce un jugador.
+      if (field !== "bingo_code" || typeof value !== "string" || !value.trim()) {
+        return sendResponse(res, 400, null, "Solo se puede buscar por bingo_code.");
       }
-      const bingo = await BingoServices.findBingoByField(field, value);
+      const bingo = await BingoServices.findBingoByField(field, value.trim());
       if (!bingo) {
         return sendResponse(
           res,
@@ -97,10 +100,10 @@ class BingoController {
     }
   }
 
-  // GET /bingos - Listar todas las salas
+  // GET /bingos - Salas del organizador autenticado
   async getAllBingos(req, res) {
     try {
-      const bingos = await BingoServices.getAllBingos();
+      const bingos = await BingoServices.getAllBingos({ creator_id: req.user.uid });
       sendResponse(res, 200, bingos, "Bingos retrieved successfully");
     } catch (error) {
       sendResponse(res, 500, null, error.message);

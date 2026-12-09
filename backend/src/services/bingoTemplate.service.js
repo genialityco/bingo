@@ -14,11 +14,8 @@ class BingoTemplateServices {
 
   async getBingoById(id) {
     try {
-      const bingo = await BingoTemplate.findById(id); //.populate("creatorId");
-      if (!bingo) {
-        throw new Error("Bingo not found");
-      }
-      return bingo;
+      // null si no existe: el controlador responde 404.
+      return await BingoTemplate.findById(id).lean();
     } catch (error) {
       console.error("Error finding bingo:", error);
       throw error;
@@ -53,9 +50,9 @@ class BingoTemplateServices {
     }
   }
 
-  async listAllBingos() {
+  async listAllBingos(filter = {}) {
     try {
-      const bingos = await BingoTemplate.find({});
+      const bingos = await BingoTemplate.find(filter).sort({ created_at: -1 });
       return bingos;
     } catch (error) {
       console.error("Error listing all bingos:", error);

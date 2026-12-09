@@ -22,9 +22,9 @@ class BingoFigureServices {
     }
   }
 
-  async getAllTemplates() {
+  async getAllTemplates(filter = {}) {
     try {
-      const templates = await BingoFigure.find({});
+      const templates = await BingoFigure.find(filter);
       return templates;
     } catch (error) {
       console.error("Error getting all templates:", error);

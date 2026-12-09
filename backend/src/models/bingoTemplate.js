@@ -91,7 +91,8 @@ const bingoTemplateSchema = new Schema({
   ],
 
   // Configuraciones adicionales
-  creator_id: { type: Schema.Types.ObjectId, required: false },
+  // uid de Firebase del organizador dueño. Sin dueño = catálogo (solo plantillas y figuras).
+  creator_id: { type: String, default: null },
   bingo_appearance: {
     type: bingoAppearanceSchema,
     default: () => ({}),
@@ -105,15 +106,20 @@ const bingoTemplateSchema = new Schema({
     type: Boolean,
     default: false,
   },
+  // true = forma parte del catálogo que ven todos los organizadores.
+  // Solo se activa con `scripts/owner-tools.js`; la API siempre la guarda en false.
   is_public: {
     type: Boolean,
-    default: true,
+    default: false,
   },
 
   // Metadatos
   updated_at: { type: Date, default: Date.now },
   created_at: { type: Date, default: Date.now },
 });
+
+bingoTemplateSchema.index({ creator_id: 1 });
+bingoTemplateSchema.index({ is_public: 1 });
 
 const BingoTemplate = mongoose.model("BingoTemplate", bingoTemplateSchema);
 

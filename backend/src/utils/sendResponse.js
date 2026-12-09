@@ -14,6 +14,12 @@ function sendResponse(res, statusCode, data, message) {
     case 400:
       statusMessage = "Bad Request";
       break;
+    case 401:
+      statusMessage = "Unauthorized";
+      break;
+    case 403:
+      statusMessage = "Forbidden";
+      break;
     case 404:
       statusMessage = "Not Found";
       break;

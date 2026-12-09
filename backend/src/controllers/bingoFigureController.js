@@ -4,7 +4,10 @@ import sendResponse from "../utils/sendResponse";
 class BingoFigureController {
   async createTemplate(req, res) {
     try {
-      const template = await BingoFigureServices.createTemplate(req.body);
+      const template = await BingoFigureServices.createTemplate({
+        ...req.body,
+        creator_id: req.user.uid,
+      });
       sendResponse(res, 201, template, "Template created successfully");
     } catch (error) {
       sendResponse(res, 400, null, error.message);
@@ -25,7 +28,12 @@ class BingoFigureController {
 
   async getAllTemplates(req, res) {
     try {
-      const templates = await BingoFigureServices.getAllTemplates();
+      // Catálogo (sin dueño) + las del organizador, si hay sesión.
+      const owners = [null];
+      if (req.user && !req.user.isAnonymous) owners.push(req.user.uid);
+      const templates = await BingoFigureServices.getAllTemplates({
+        creator_id: { $in: owners },
+      });
       sendResponse(res, 200, templates, "Templates retrieved successfully");
     } catch (error) {
       sendResponse(res, 500, null, error.message);

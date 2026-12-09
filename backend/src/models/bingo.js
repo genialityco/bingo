@@ -92,7 +92,8 @@ const bingoSchema = new Schema({
   ],
 
   // Configuraciones adicionales
-  creator_id: { type: Schema.Types.ObjectId, required: false },
+  // uid de Firebase del organizador dueño. Sin dueño = catálogo (solo plantillas y figuras).
+  creator_id: { type: String, default: null },
   bingo_appearance: {
     type: bingoAppearanceSchema,
     default: () => ({}),
@@ -118,6 +119,8 @@ const bingoSchema = new Schema({
 
 // Los jugadores entran por el código del bingo.
 bingoSchema.index({ bingo_code: 1 });
+// Panel del organizador: "mis bingos".
+bingoSchema.index({ creator_id: 1 });
 
 const Bingo = mongoose.model("Bingo", bingoSchema);
 
