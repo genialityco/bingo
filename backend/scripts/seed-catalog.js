@@ -1,0 +1,211 @@
+// Crea (o actualiza) las plantillas genéricas del catálogo y las figuras básicas.
+//
+// Uso (desde backend/, con el .env configurado):
+//   node scripts/seed-catalog.js <correo-del-organizador>
+//
+// - Las plantillas quedan a nombre de ese organizador (puede editarlas) y en el
+//   catálogo público (is_public: true), visibles para todos los organizadores.
+// - Las figuras quedan sin dueño: así funcionan las figuras del catálogo.
+// Es idempotente: si se ejecuta de nuevo, actualiza por nombre en lugar de duplicar.
+
+require("@babel/register");
+require("dotenv").config();
+require("dotenv").config({ path: `.env.${process.env.NODE_ENV}` });
+
+const mongoose = require("mongoose");
+const auth = require("../src/config/firebase/admin").default;
+const BingoTemplate = require("../src/models/bingoTemplate").default;
+const BingoFigure = require("../src/models/bingoFigure").default;
+
+// ---------- Plantillas ----------
+
+// Posiciones (índices por filas) de una columna en un cartón de `cols` columnas.
+const columnPositions = (col, rows, cols) =>
+  Array.from({ length: rows }, (_, row) => row * cols + col);
+
+// Bingo por columnas: cada columna tiene su rango de números.
+function columnBingo({ rows, cols, perColumn, letters }) {
+  const values = [];
+  for (let col = 0; col < cols; col++) {
+    for (let i = 1; i <= perColumn; i++) {
+      const n = col * perColumn + i;
+      values.push({
+        carton_value: String(n),
+        carton_type: "default",
+        // Corto: el historial de balotas muestra solo 3 caracteres.
+        ballot_value: letters ? `${letters[col]}${n}` : String(n),
+        ballot_type: "default",
+        positions: columnPositions(col, rows, cols),
+      });
+    }
+  }
+  return values;
+}
+
+const LOTERIA = [
+  "El gallo", "El diablito", "La dama", "El catrín", "El paraguas", "La sirena",
+  "La escalera", "La botella", "El barril", "El árbol", "El melón", "El valiente",
+  "El gorrito", "La muerte", "La pera", "La bandera", "El bandolón", "El violoncello",
+  "La garza", "El pájaro", "La mano", "La bota", "La luna", "El cotorro",
+  "El borracho", "El negrito", "El corazón", "La sandía", "El tambor", "El camarón",
+  "Las jaras", "El músico", "La araña", "El soldado", "La estrella", "El cazo",
+  "El mundo", "El apache", "El nopal", "El alacrán", "La rosa", "La calavera",
+  "La campana", "El cantarito", "El venado", "El sol", "La corona", "La chalupa",
+  "El pino", "El pescado", "La palma", "La maceta", "El arpa", "La rana",
+];
+
+const TEMPLATES = [
+  {
+    name: "Bingo clásico (75 balotas)",
+    rules:
+      "Cartón 5x5 con la casilla central libre. Columnas B (1-15), I (16-30), N (31-45), G (46-60) y O (61-75).",
+    dimensions: "5x5",
+    bingo_values: columnBingo({ rows: 5, cols: 5, perColumn: 15, letters: "BINGO" }),
+    positions_disabled: [{ position: 12, default_image: "" }],
+    bingo_appearance: { background_color: "#1e3a8a" },
+  },
+  {
+    name: "Bingo rápido 4x4 (48 balotas)",
+    rules: "Cartón 4x4 para partidas cortas. Cada columna tiene 12 números: 1-12, 13-24, 25-36 y 37-48.",
+    dimensions: "4x4",
+    bingo_values: columnBingo({ rows: 4, cols: 4, perColumn: 12 }),
+    positions_disabled: [],
+    bingo_appearance: { background_color: "#047857" },
+  },
+  {
+    name: "Lotería tradicional (54 cartas)",
+    rules: "Cartón 4x4 con 16 de las 54 cartas tradicionales. Se canta el nombre de cada carta.",
+    dimensions: "4x4",
+    bingo_values: LOTERIA.map((name, i) => {
+      const label = `${i + 1}. ${name}`;
+      return {
+        carton_value: label,
+        carton_type: "text",
+        ballot_value: label,
+        ballot_type: "text",
+        positions: [],
+      };
+    }),
+    positions_disabled: [],
+    bingo_appearance: { background_color: "#b91c1c" },
+  },
+];
+
+// ---------- Figuras ----------
+
+// Imagen SVG de la figura: casillas marcadas en color, el resto en gris.
+function figureSvg(size, indices) {
+  const cell = 20;
+  const gap = 3;
+  const total = size * cell + (size + 1) * gap;
+  const marked = new Set(indices);
+  let rects = "";
+  for (let i = 0; i < size * size; i++) {
+    const x = gap + (i % size) * (cell + gap);
+    const y = gap + Math.floor(i / size) * (cell + gap);
+    const fill = marked.has(i) ? "#4f46e5" : "#e5e7eb";
+    rects += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3" fill="${fill}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}"><rect width="${total}" height="${total}" rx="6" fill="#ffffff"/>${rects}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+
+function figuresFor(size) {
+  const all = range(size * size);
+  const last = size - 1;
+  const mid = Math.floor(size / 2);
+  const frame = all.filter((i) => {
+    const r = Math.floor(i / size);
+    const c = i % size;
+    return r === 0 || c === 0 || r === last || c === last;
+  });
+  const list = [
+    ["Cartón lleno", all],
+    ["Cuatro esquinas", [0, last, last * size, size * size - 1]],
+    ["Marco", frame],
+  ];
+  if (size % 2 === 1) {
+    list.push(
+      ["Letra X", [...new Set([...range(size).map((i) => i * size + i), ...range(size).map((i) => i * size + (last - i))])]],
+      ["Línea central horizontal", range(size).map((c) => mid * size + c)],
+      ["Línea central vertical", range(size).map((r) => r * size + mid)]
+    );
+  }
+  return list.map(([title, indices]) => ({
+    title: `${title} ${size}x${size}`,
+    format: `${size}x${size}`,
+    category: "Clásicas",
+    index_to_validate: [...indices].sort((a, b) => a - b),
+    image: figureSvg(size, indices),
+    creator_id: null,
+  }));
+}
+
+// ---------- Ejecución ----------
+
+// --dry: genera y valida contra los modelos sin conectarse a la base de datos.
+async function dryRun() {
+  for (const t of TEMPLATES) {
+    const err = await new BingoTemplate({ ...t, creator_id: "dry", is_public: true }).validate().catch((e) => e);
+    const [rows, cols] = t.dimensions.split("x").map(Number);
+    const cells = rows * cols - t.positions_disabled.length;
+    const badPos = t.bingo_values.some((v) => v.positions.some((p) => p < 0 || p >= rows * cols));
+    const longBallot = t.bingo_values.filter((v) => v.ballot_type === "default" && v.ballot_value.length > 3).length;
+    console.log(
+      `${err ? "INVÁLIDA" : "ok"}  ${t.name}: ${t.bingo_values.length} valores para ${cells} casillas` +
+        `${badPos ? ", POSICIONES FUERA DE RANGO" : ""}${longBallot ? `, ${longBallot} balotas > 3 caracteres` : ""}` +
+        `${err ? ` — ${err.message}` : ""}`
+    );
+  }
+  for (const f of [...figuresFor(5), ...figuresFor(4)]) {
+    const err = await new BingoFigure(f).validate().catch((e) => e);
+    console.log(`${err ? "INVÁLIDA" : "ok"}  ${f.title}: [${f.index_to_validate.join(",")}]`);
+  }
+}
+
+async function main() {
+  if (process.argv.includes("--dry")) return dryRun();
+  const email = process.argv[2];
+  if (!email) {
+    console.log("Uso: node scripts/seed-catalog.js <correo-del-organizador> | --dry");
+    process.exit(1);
+  }
+  const user = await auth.getUserByEmail(email);
+  if (user.providerData.length === 0) throw new Error(`${email} no es una cuenta de organizador.`);
+
+  await mongoose.connect(process.env.DB_URI);
+  try {
+    console.log(`Plantillas (dueño ${email}, en el catálogo):`);
+    for (const t of TEMPLATES) {
+      const doc = { ...t, creator_id: user.uid, is_public: true, is_template: true, updated_at: new Date() };
+      const existing = await BingoTemplate.findOne({ name: t.name, creator_id: user.uid });
+      if (existing) {
+        existing.set(doc);
+        await existing.save();
+        console.log(`  actualizada  ${existing._id}  ${t.name} (${t.bingo_values.length} valores)`);
+      } else {
+        const created = await BingoTemplate.create(doc);
+        console.log(`  creada       ${created._id}  ${t.name} (${t.bingo_values.length} valores)`);
+      }
+    }
+
+    console.log("Figuras del catálogo:");
+    for (const f of [...figuresFor(5), ...figuresFor(4)]) {
+      const result = await BingoFigure.updateOne(
+        { title: f.title, format: f.format, creator_id: null },
+        { $set: { ...f, updated_at: new Date() } },
+        { upsert: true }
+      );
+      console.log(`  ${result.upsertedCount ? "creada     " : "actualizada"}  ${f.title}  [${f.index_to_validate.join(",")}]`);
+    }
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error("Error:", err.message);
+  process.exit(1);
+});

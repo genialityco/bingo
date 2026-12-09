@@ -56,11 +56,13 @@ const bingoTemplateSchema = new Schema({
   },
   capacity: {
     type: Number,
-    required: true,
+    default: 100,
   },
+  // Las plantillas no tienen código: se genera al crear una sala desde ellas.
+  // (Antes era obligatorio y hacía fallar "Guardar como plantilla" y "Crear plantilla".)
   bingo_code: {
     type: String,
-    required: true,
+    required: false,
   },
 
   // Tiempos
