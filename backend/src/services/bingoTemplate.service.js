@@ -28,7 +28,7 @@ class BingoTemplateServices {
   async updateBingo(id, updateData) {
     try {
       const bingo = await BingoTemplate.findByIdAndUpdate(id, updateData, {
-        new: true,
+        returnDocument: "after",
       });
       if (!bingo) {
         throw new Error("Bingo not found");
