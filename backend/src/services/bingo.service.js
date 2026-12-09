@@ -1,4 +1,5 @@
 import Bingo from "../models/bingo";
+const { getCached } = require("../utils/bingoCache");
 
 class BingoServices {
   async createBingo(data) {
@@ -12,18 +13,32 @@ class BingoServices {
     }
   }
 
+  // Lecturas cacheadas: devuelven objetos planos compartidos, no los modifiques.
   async getBingoById(id) {
     try {
-      const bingo = await Bingo.findById(id).populate("bingo_figure");
-      return bingo;
+      return await getCached(`id:${id}`, () =>
+        Bingo.findById(id).populate("bingo_figure").lean()
+      );
     } catch (error) {
       console.error("Error finding bingo:", error);
       throw error;
     }
   }
 
+  // Estado mínimo que necesita un jugador al conectarse o reconectarse.
+  async getBingoState(id) {
+    return getCached(`state:${id}`, () =>
+      Bingo.findById(id, { history_of_ballots: 1, bingo_figure: 1 }).lean()
+    );
+  }
+
   async findBingoByField(fieldName, value) {
     try {
+      if (fieldName === "bingo_code") {
+        return await getCached(`code:${value}`, () =>
+          Bingo.findOne({ bingo_code: value }).populate("bingo_figure").lean()
+        );
+      }
       const query = {};
       query[fieldName] = value;
       const bingo = await Bingo.findOne(query).populate("bingo_figure");

@@ -24,6 +24,11 @@ const bingoCardboardSchema = new mongoose.Schema({
   created_at: { type: Date, default: Date.now },
 });
 
+// Búsquedas que hace cada jugador al entrar: su cartón en este bingo, o por código.
+bingoCardboardSchema.index({ userId: 1, bingoId: 1 });
+bingoCardboardSchema.index({ bingoId: 1 });
+bingoCardboardSchema.index({ cardboard_code: 1 });
+
 const BingoCardboard = mongoose.model("BingoCardboard", bingoCardboardSchema);
 
 export default BingoCardboard;

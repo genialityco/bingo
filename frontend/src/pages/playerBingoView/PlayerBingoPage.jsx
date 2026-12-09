@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Alert } from "@material-tailwind/react";
 import { useParams } from "react-router-dom";
 import { shuffle } from "../../utils/AuxiliaryFunctions";
@@ -20,6 +20,21 @@ import {
 import dayjs from "dayjs";
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_SERVER_URL;
+
+// Reintentos con espera creciente y aleatoria: si el servidor se reinicia,
+// miles de jugadores no reconectan todos en el mismo instante.
+const SOCKET_OPTIONS = {
+  transports: ["websocket"],
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 15000,
+  randomizationFactor: 0.5,
+  timeout: 20000,
+};
+
+// Las marcas del cartón se guardan agrupadas: varios clics seguidos = una escritura.
+const SAVE_MARKS_DELAY_MS = 800;
 
 export const PlayerBingoPage = () => {
   const { user, userName } = useAuth();
@@ -63,13 +78,13 @@ export const PlayerBingoPage = () => {
   const [message, setMessage] = useState("");
   const [chat, setChat] = useState([]);
 
-  const socket = io(SOCKET_SERVER_URL, {
-    reconnection: true,
-    reconnectionAttempts: 10,
-    reconnectionDelay: 5000,
-    timeout: 20000,
-    transports: ["websocket"],
-  });
+  const socketRef = useRef(null);
+  // Los listeners del socket se registran una vez; leen los handlers más
+  // recientes desde aquí para no quedarse con estado viejo.
+  const handlersRef = useRef({});
+  const historyLengthRef = useRef(0);
+  const pendingMarksRef = useRef(null);
+  const marksTimerRef = useRef(null);
 
   const getBingo = async () => {
     if (bingoCode) {
@@ -105,30 +120,46 @@ export const PlayerBingoPage = () => {
     getBingo();
   }, [user, userName, bingoId]);
 
+  // Una sola conexión por página y por bingo. Al conectar (y en cada
+  // reconexión) se une a la sala del bingo y recibe el estado actual en el ack.
   useEffect(() => {
-    if (userNickname) {
-      const handleConnect = () => {
-        socket.emit("setPlayerName", { playerName: userNickname });
-      };
+    if (!bingoId) return;
+    const socket = io(SOCKET_SERVER_URL, SOCKET_OPTIONS);
+    socketRef.current = socket;
 
-      socket.on("connect", handleConnect);
-      socket.on("userConnected", (data) => addLog(data.message));
-      socket.on("ballotUpdate", handleBallotUpdate);
-      socket.on("sangBingo", handleSocketSangBingo);
-      socket.on("chat message", (msg) => {
-        setChat((prevChat) => [...prevChat, msg]);
+    socket.on("connect", () => {
+      socket.emit("joinBingo", { bingoId }, (state) => {
+        if (state?.ok) handlersRef.current.applyBingoState(state);
+        handlersRef.current.announcePlayer();
       });
+    });
+    socket.on("userConnected", (data) => handlersRef.current.addLog(data.message));
+    socket.on("ballotsUpdate", (state) => handlersRef.current.applyBingoState(state));
+    socket.on("sangBingo", (data) => handlersRef.current.handleSocketSangBingo(data));
+    socket.on("chat message", (msg) => {
+      setChat((prevChat) => [...prevChat, msg]);
+    });
 
-      return () => {
-        socket.off("connect", handleConnect);
-        socket.off("userConnected");
-        socket.off("ballotUpdate", handleBallotUpdate);
-        socket.off("sangBingo", handleSocketSangBingo);
-        socket.off("chat message");
-        socket.disconnect();
-      };
-    }
-  }, [userNickname, chat]);
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [bingoId]);
+
+  // El nombre puede llegar después de conectar (login, cartón existente).
+  useEffect(() => {
+    handlersRef.current.announcePlayer?.();
+  }, [userNickname]);
+
+  // Guarda las marcas pendientes al salir de la página.
+  useEffect(() => {
+    const flush = () => flushMarks();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   const initialValidation = async (bingo, rows, cols) => {
     const result = await bingoCardboardService.findCardboardsByFields(
@@ -184,7 +215,7 @@ export const PlayerBingoPage = () => {
       message: message,
       date,
     };
-    socket.emit("chat message", dataMessage);
+    socketRef.current?.emit("chat message", dataMessage);
     setChat((prevChat) => [...prevChat, dataMessage]);
     setMessage("");
   };
@@ -198,43 +229,34 @@ export const PlayerBingoPage = () => {
     setLogs((prevLogs) => [...prevLogs, message]);
   };
 
-  const handleBallotUpdate = (data) => {
-    const { updateDescription } = data;
-    if (
-      data.documentKey &&
-      data.documentKey._id === bingoId &&
-      updateDescription?.updatedFields
-    ) {
-      const { updatedFields } = updateDescription;
-      const historyUpdates = updatedFields.history_of_ballots;
+  // Aplica el estado que llega por socket ({ history_of_ballots, figureChanged })
+  // sin volver a descargar el bingo. Solo se pide por HTTP si cambió la figura,
+  // porque su imagen e índices no viajan en el evento.
+  const applyBingoState = (state) => {
+    if (state.bingoId && state.bingoId !== bingoId) return;
+    const history = state.history_of_ballots || [];
+    const previousLength = historyLengthRef.current;
+    historyLengthRef.current = history.length;
+    setBallotsHistory(history);
 
-      Object.keys(updatedFields).forEach((key) => {
-        if (key.startsWith("history_of_ballots")) {
-          const lastBallotValue = updatedFields[key];
-          getBallotsHistory();
-          setLastBallot(lastBallotValue);
-          setMessageLastBallot("¡El juego ha comenzado!");
-        }
-      });
-
-      if (historyUpdates) {
-        const ballotKeys = Object.keys(historyUpdates);
-        if (Array.isArray(historyUpdates) && historyUpdates.length === 0) {
-          setLastBallot("");
-          resetGame();
-        } else if (ballotKeys.length) {
-          const latestBallotKey = ballotKeys[ballotKeys.length - 1];
-          const latestBallot =
-            updatedFields.history_of_ballots[latestBallotKey];
-          getBallotsHistory();
-          setLastBallot(latestBallot);
-          setMessageLastBallot("¡El juego ha comenzado!");
-        }
+    if (history.length > 0) {
+      setLastBallot(history[history.length - 1]);
+      if (history.length !== previousLength) {
+        setMessageLastBallot("¡El juego ha comenzado!");
       }
+    } else if (previousLength > 0) {
+      setLastBallot("");
+      resetGame();
+    }
 
-      if (updatedFields.bingo_figure) {
-        getBallotsHistory();
-      }
+    if (state.figureChanged) {
+      getBallotsHistory();
+    }
+  };
+
+  const announcePlayer = () => {
+    if (userNickname && socketRef.current?.connected) {
+      socketRef.current.emit("announcePlayer", { playerName: userNickname });
     }
   };
 
@@ -455,16 +477,30 @@ export const PlayerBingoPage = () => {
     }
   };
 
-  const updateMarkSquare = async (updatedMarks, cardboardId) => {
-    await bingoCardboardService.updateCardboard(cardboardId, {
-      game_card_values: updatedMarks,
-    });
+  const updateMarkSquare = (updatedMarks, cardboardId) => {
+    pendingMarksRef.current = { updatedMarks, cardboardId };
+    clearTimeout(marksTimerRef.current);
+    marksTimerRef.current = setTimeout(flushMarks, SAVE_MARKS_DELAY_MS);
   };
+
+  // Solo usa refs: es seguro llamarla desde listeners registrados una vez.
+  function flushMarks() {
+    clearTimeout(marksTimerRef.current);
+    const pending = pendingMarksRef.current;
+    pendingMarksRef.current = null;
+    if (!pending?.cardboardId) return;
+    bingoCardboardService
+      .updateCardboard(pending.cardboardId, {
+        game_card_values: pending.updatedMarks,
+      })
+      .catch((error) => console.error("Error guardando el cartón:", error));
+  }
 
   const getBallotsHistory = async () => {
     const response = await bingoServices.getBingoById(bingoId);
     setBingoConfig(response);
     setBallotsHistory(response.history_of_ballots);
+    historyLengthRef.current = response.history_of_ballots.length;
 
     if (response.history_of_ballots.length > 0) {
       const lastBallotId =
@@ -482,6 +518,13 @@ export const PlayerBingoPage = () => {
       rows,
       cols,
     );
+  };
+
+  handlersRef.current = {
+    applyBingoState,
+    announcePlayer,
+    addLog,
+    handleSocketSangBingo,
   };
 
   const [showChat, setShowChat] = useState(false);

@@ -116,6 +116,9 @@ const bingoSchema = new Schema({
   created_at: { type: Date, default: Date.now },
 });
 
+// Los jugadores entran por el código del bingo.
+bingoSchema.index({ bingo_code: 1 });
+
 const Bingo = mongoose.model("Bingo", bingoSchema);
 
 export default Bingo;

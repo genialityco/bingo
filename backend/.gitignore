@@ -49,3 +49,7 @@ vercel.json
 
 # Carpeta de archivos estáticos generados
 /public
+
+# Claves de cuentas de servicio de Firebase
+*firebase-adminsdk*.json
+.env.bak

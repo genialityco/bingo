@@ -4,6 +4,13 @@ function sendResponse(res, statusCode, data, message) {
     case 200:
       statusMessage = "Success";
       break;
+    case 201:
+    case 202:
+      statusMessage = "Success";
+      break;
+    case 429:
+      statusMessage = "Too Many Requests";
+      break;
     case 400:
       statusMessage = "Bad Request";
       break;

@@ -113,15 +113,21 @@ export const BingoControlPanel = () => {
     }
   }, []);
 
+  // El anfitrión se une a la sala de su bingo para recibir los "¡Bingo!" de los jugadores.
   useEffect(() => {
-    const socket = io(SOCKET_SERVER_URL);
+    if (!bingoId) return;
+    const socket = io(SOCKET_SERVER_URL, {
+      transports: ["websocket"],
+      reconnectionDelayMax: 10000,
+    });
+    socket.on("connect", () => socket.emit("joinBingo", { bingoId }));
     socket.on("sangBingo", (data) =>
       addBingoRequest(data.userId, data.status, data.cardboardCode)
     );
     return () => {
       socket.disconnect();
     };
-  }, [addBingoRequest]);
+  }, [addBingoRequest, bingoId]);
 
   const generateInvitationLink = (bingoCode, bingoId) => {
     const baseURL = window.location.origin;

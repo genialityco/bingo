@@ -138,40 +138,62 @@ class BingoController {
     }
   }
 
+  // POST /bingos/sangBingo - Un jugador canta bingo.
+  // Responde de inmediato (202) y anuncia el resultado por socket a la sala del
+  // bingo tras SANG_BINGO_DELAY_MS, para no dejar peticiones HTTP abiertas.
   async sangBingo(req, res) {
-    const { markedSquares, id, userId, cardboardCode } = req.body;
-    const bingo = await BingoServices.getBingoById(id);
+    const { markedSquares, id, userId, cardboardCode } = req.body || {};
+    if (!id || !Array.isArray(markedSquares)) {
+      return sendResponse(res, 400, null, "Faltan datos para validar el bingo.");
+    }
 
-    const figure = bingo.bingo_figure.index_to_validate;
-    const historyBallots = bingo.history_of_ballots;
+    // Un mismo cartón no puede cantar otra vez mientras se valida.
+    const claimKey = `${id}:${cardboardCode || userId}`;
+    if (pendingClaims.has(claimKey)) {
+      return sendResponse(res, 429, null, "Ya estamos validando tu cartón.");
+    }
 
-    customEmitter.emit("sangBingo", { userId: userId, status: "Validando" });
+    let bingo;
+    try {
+      bingo = await BingoServices.getBingoById(id);
+    } catch (error) {
+      return sendResponse(res, 500, null, error.message);
+    }
+    if (!bingo) return sendResponse(res, 404, null, "Bingo not found");
 
-    // Validar si los _id en los índices de la figura están en el historial de balotas
-    const esGanador = figure.every((indiceFigura) => {
-      const square = markedSquares[indiceFigura];
-      // Comprueba si el cuadrado está deshabilitado o si su _id está en el historial de balotas
-      return square.value === "Disabled" || historyBallots.includes(square._id);
-    });
-    // Emitir el evento y enviar la respuesta basada en si es ganador o no
+    pendingClaims.add(claimKey);
+    const bingoId = String(bingo._id);
+    customEmitter.emit("sangBingo", { bingoId, userId, status: "Validando" });
+
+    // Ganador si cada casilla de la figura está deshabilitada o su balota ya salió.
+    // Sin figura configurada nadie puede ganar (antes `[].every` daba true).
+    const figure = bingo.bingo_figure?.index_to_validate || [];
+    const historyBallots = bingo.history_of_ballots || [];
+    const esGanador =
+      figure.length > 0 &&
+      figure.every((indiceFigura) => {
+        const square = markedSquares[indiceFigura];
+        return (
+          !!square &&
+          (square.value === "Disabled" || historyBallots.includes(square._id))
+        );
+      });
+
+    sendResponse(res, 202, null, "Validando bingo.");
+
     setTimeout(() => {
-      if (esGanador) {
-        customEmitter.emit("sangBingo", {
-          userId: userId,
-          status: true,
-          cardboardCode,
-        });
-        sendResponse(res, 200, esGanador, "¡Ganaste el Bingo!");
-      } else {
-        customEmitter.emit("sangBingo", {
-          userId: userId,
-          status: false,
-          cardboardCode,
-        });
-        sendResponse(res, 400, esGanador, "Todavía no ganas el Bingo.");
-      }
-    }, 10000); // Ajuste de las comillas para el timeout
+      pendingClaims.delete(claimKey);
+      customEmitter.emit("sangBingo", {
+        bingoId,
+        userId,
+        status: esGanador,
+        cardboardCode,
+      });
+    }, SANG_BINGO_DELAY_MS);
   }
 }
+
+const SANG_BINGO_DELAY_MS = 10000;
+const pendingClaims = new Set();
 
 export default new BingoController();
