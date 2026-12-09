@@ -195,13 +195,13 @@ const BingoList = () => {
         <div className="flex gap-2 w-full">
           <ButtonGroup>
             <Button className="normal-case" size="sm">
-              <Link to={`/customize-bingo?bingoId=${bingo._id}`}>
+              <Link to={`/organizador/bingos/${bingo._id}/editar`}>
                 Personalizar
               </Link>
             </Button>
 
             <Button className="normal-case" size="sm">
-              <Link to={`/play-bingo/${bingo._id}`}>Iniciar bingo</Link>
+              <Link to={`/organizador/bingos/${bingo._id}/jugar`}>Iniciar bingo</Link>
             </Button>
             <Button
               className="normal-case"
@@ -223,7 +223,7 @@ const BingoList = () => {
       </CardBody>
       <CardFooter>
         <Link
-          to={`/customize-bingo?bingoId=${template._id}&isTemplate=true`}
+          to={`/organizador/plantillas/${template._id}/editar`}
           className="w-1/2"
         >
           <Button className="w-full">Modificar Plantilla</Button>

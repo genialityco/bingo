@@ -14,6 +14,19 @@ const bingoCardboardService = {
     }
   },
 
+  // Recuperar un cartón con su código: pasa a ser del usuario actual.
+  claimCardboard: async (cardboardCode, showLoading, hideLoading) => {
+    showLoading();
+    try {
+      const response = await apiBingoCardboard.post("/claim", {
+        cardboard_code: cardboardCode,
+      });
+      return response.data.data;
+    } finally {
+      hideLoading();
+    }
+  },
+
   // Obtener los detalles de un cartón por su ID
   getCardboardById: async (id, showLoading, hideLoading) => {
     showLoading();

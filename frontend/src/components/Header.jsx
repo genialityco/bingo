@@ -1,225 +1,81 @@
-import React, { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Menu, MenuHandler, MenuList, MenuItem } from "@material-tailwind/react";
 import {
-  Navbar,
-  Collapse,
-  Typography,
-  Button,
-  IconButton,
-  List,
-  ListItem,
-  Menu,
-  MenuHandler,
-  MenuList,
-  MenuItem,
-  Avatar,
-} from "@material-tailwind/react";
-import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
-import { ArrowLeftStartOnRectangleIcon } from "@heroicons/react/24/solid";
-import { useNavigate } from "react-router-dom";
+  ArrowLeftStartOnRectangleIcon,
+  Squares2X2Icon,
+  UserCircleIcon,
+} from "@heroicons/react/24/solid";
 import { useAuth } from "../context/AuthContext";
-import LinkAccountModal from "./LinkAccount";
 
-function NavList() {
-  return (
-    <List className="mt-4 mb-6 p-0 lg:mt-0 lg:mb-0 lg:flex-row lg:p-1">
-      <Typography
-        as="a"
-        href="#"
-        variant="small"
-        color="blue-gray"
-        className="font-medium"
-      >
-        <ListItem className="flex items-center gap-2 py-2 pr-4">
-          ¿Como jugar?
-        </ListItem>
-      </Typography>
-      <Typography
-        as="a"
-        href="#"
-        variant="small"
-        color="blue-gray"
-        className="font-medium"
-      >
-        <ListItem className="flex items-center gap-2 py-2 pr-4">
-          ¿Como crear un bingo?
-        </ListItem>
-      </Typography>
-      <Typography
-        as="a"
-        href="#"
-        variant="small"
-        color="blue-gray"
-        className="font-medium"
-      >
-        <ListItem className="flex items-center gap-2 py-2 pr-4">
-          Información y precios
-        </ListItem>
-      </Typography>
-    </List>
-  );
-}
-
+// Encabezado según la sesión:
+// - Organizador: acceso a "Mis bingos" y cerrar sesión.
+// - Jugador invitado: su nombre y cerrar sesión.
+// - Sin sesión: botón para que los organizadores ingresen.
 export function Header() {
-  const [openNav, setOpenNav] = useState(false);
   const navigate = useNavigate();
-  const { user, userName, handleLogout } = useAuth();
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const { user, userName, isOrganizer, handleLogout } = useAuth();
 
-  useEffect(() => {
-    window.addEventListener(
-      "resize",
-      () => window.innerWidth >= 960 && setOpenNav(false)
-    );
-  }, []);
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const goToAdminBingo = () => {
-
-      navigate("/list-bingos");
-
-  };
-  const gotToHome = () => {
+  const logout = async () => {
+    await handleLogout();
     navigate("/");
   };
 
   return (
-    <Navbar className="mx-auto min-w-full px-4 py-2 text-slate-950 shadow-lg">
-      <LinkAccountModal open={isModalOpen} handleClose={handleCloseModal} />
-      <div className="flex items-center justify-between text-blue-gray-900">
-        <Typography
-          as="a"
-          variant="lead"
-          className="mr-4 cursor-pointer py-1.5 lg:ml-2"
-          onClick={gotToHome}
-        >
-          Powered by Magnetic
-        </Typography>
+    <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4">
+        <Link to="/" className="text-lg font-bold text-gray-900 hover:text-indigo-600">
+          Bingo <span className="font-normal text-gray-500 text-sm">· Powered by Magnetic</span>
+        </Link>
 
-        <div className="hidden gap-2 lg:flex">
-          {user && userName ? (
-            <Menu>
+        <nav className="flex items-center gap-2">
+          {isOrganizer && (
+            <Link
+              to="/organizador"
+              className="hidden sm:flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+            >
+              <Squares2X2Icon className="h-4 w-4" />
+              Mis bingos
+            </Link>
+          )}
+
+          {user ? (
+            <Menu placement="bottom-end">
               <MenuHandler>
-                <div className="flex items-center gap-2">
-                  <div align="right">
-                    <Typography variant="h6">{userName}</Typography>
-                    {user?.isAnonymous && (
-                      <Typography
-                        variant="small"
-                        color="gray"
-                        className="font-normal"
-                      >
-                        {" "}
-                        Modo invitado{" "}
-                      </Typography>
-                    )}
+                <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-100">
+                  <div className="text-right leading-tight">
+                    <p className="text-sm font-semibold text-gray-900 max-w-[10rem] truncate">
+                      {userName || "Sin nombre"}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {isOrganizer ? "Organizador" : "Jugador invitado"}
+                    </p>
                   </div>
-                  <Avatar
-                    src={
-                      user?.photoURL ||
-                      "https://www.pngall.com/wp-content/uploads/12/Avatar-Profile-Vector-PNG.png"
-                    }
-                    alt="Avatar"
-                    className="h-8 w-8 rounded-full"
-                  />
-                </div>
+                  <UserCircleIcon className="h-8 w-8 text-gray-400" />
+                </button>
               </MenuHandler>
-              <MenuList className="text-center">
-                {/* <MenuItem onClick={goToAdminBingo}>Dashboard Bingos</MenuItem> */}
-                <hr className="my-2 border-blue-gray-50" />
-                <MenuItem
-                  onClick={handleLogout}
-                  className="flex items-center gap-2 "
-                >
-                  <ArrowLeftStartOnRectangleIcon
-                    className="h-4 w-4"
-                    strokeWidth={2}
-                  />
-                  <Typography variant="small" className="font-medium">
-                    Cerrar sesión
-                  </Typography>
+              <MenuList>
+                {isOrganizer && (
+                  <MenuItem onClick={() => navigate("/organizador")} className="flex items-center gap-2">
+                    <Squares2X2Icon className="h-4 w-4" />
+                    Mis bingos
+                  </MenuItem>
+                )}
+                <MenuItem onClick={logout} className="flex items-center gap-2">
+                  <ArrowLeftStartOnRectangleIcon className="h-4 w-4" />
+                  Cerrar sesión
                 </MenuItem>
               </MenuList>
             </Menu>
           ) : (
-            <>
-              <Button variant="outlined" size="sm" color="blue-gray">
-                Log In
-              </Button>
-              <Button variant="gradient" size="sm">
-                Sign In
-              </Button>
-            </>
+            <Link
+              to="/organizador/ingresar"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+            >
+              Ingresar como organizador
+            </Link>
           )}
-        </div>
-        <IconButton
-          variant="text"
-          color="blue-gray"
-          className="lg:hidden"
-          onClick={() => setOpenNav(!openNav)}
-        >
-          {openNav ? (
-            <XMarkIcon className="h-6 w-6" strokeWidth={2} />
-          ) : (
-            <Bars3Icon className="h-6 w-6" strokeWidth={2} />
-          )}
-        </IconButton>
+        </nav>
       </div>
-      <Collapse open={openNav}>
-        {openNav && (
-          <div>
-            <NavList />
-            <div className="flex min-w-full flex-nowrap items-center gap-2 lg:hidden">
-              {user && userName ? (
-                <Menu>
-                  <MenuHandler>
-                    <div className="flex items-center gap-2">
-                      <span>{userName}</span>
-                      <img
-                        src={
-                          user?.photoURL ||
-                          "https://www.pngall.com/wp-content/uploads/12/Avatar-Profile-Vector-PNG.png"
-                        }
-                        alt="Avatar"
-                        className="h-8 w-8 rounded-full"
-                      />
-                    </div>
-                  </MenuHandler>
-                  <MenuList>
-                    {/* <MenuItem onClick={goToAdminBingo}>
-                      Dashboard Bingos
-                    </MenuItem> */}
-                    <hr className="my-2 border-blue-gray-50" />
-                    <MenuItem
-                      onClick={handleLogout}
-                      className="flex items-center gap-2 "
-                    >
-                      <ArrowLeftStartOnRectangleIcon
-                        className="h-4 w-4"
-                        strokeWidth={2}
-                      />
-                      <Typography variant="small" className="font-medium">
-                        Cerrar sesión
-                      </Typography>
-                    </MenuItem>
-                  </MenuList>
-                </Menu>
-              ) : (
-                <>
-                  <Button variant="outlined" size="sm" color="blue-gray">
-                    Log In
-                  </Button>
-                  <Button variant="gradient" size="sm">
-                    Sign In
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </Collapse>
-    </Navbar>
+    </header>
   );
 }

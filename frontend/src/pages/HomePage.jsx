@@ -1,111 +1,102 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Input, Alert, Typography } from "@material-tailwind/react";
-import bingoServices from "../services/bingoService";
-import { useLoading } from "../context/LoadingContext";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { PlayIcon, SparklesIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
+import { useAuth } from "../context/AuthContext";
+import { PageShell } from "../components/PageShell";
 
+// Inicio: dos caminos. Jugar (con el código de una sala) o crear un bingo
+// (organizador, que también es el anfitrión de la partida).
 export const HomePage = () => {
-  const { showLoading, hideLoading } = useLoading();
   const navigate = useNavigate();
-  const [showAlert, setShowAlert] = useState(false);
+  const { isOrganizer } = useAuth();
+  const [code, setCode] = useState("");
 
-  const triggerAlert = () => {
-    setShowAlert(true);
-    setTimeout(() => {
-      setShowAlert(false);
-    }, 3000);
-  };
-
-  const getBingo = async (bingoCode) => {
-    try {
-      const response = await bingoServices.findBingoByField(
-        "bingo_code",
-        bingoCode,
-        showLoading,
-        hideLoading
-      );
-      return response;
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  const goToBingo = async (e) => {
+  const goToJoin = (e) => {
     e.preventDefault();
-    const bingoCode = e.target.elements.bingoCode.value.trim();
-    if (!bingoCode) {
-      triggerAlert();
-      return;
-    }
-    const bingoResponse = await getBingo(bingoCode);
-    if (bingoResponse) {
-      navigate(`/bingo-game/${bingoCode}/${bingoResponse.data._id}`);
-    } else {
-      triggerAlert();
-    }
+    const clean = code.trim();
+    navigate(clean ? `/jugar?codigo=${encodeURIComponent(clean)}` : "/jugar");
   };
 
   return (
-    <div className="flex flex-col relative min-h-screen">
-      {/* Header */}
-      <header className="w-full">
-        <img
-          src="https://ik.imagekit.io/6cx9tc1kx/HEADER-NAVIDAD.png"
-          alt="Header"
-          className="w-full object-contain"
-          style={{ aspectRatio: "1920 / 540" }}
-        />
-      </header>
+    <PageShell>
+      <div className="text-center mb-10">
+        <h1 className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight">
+          ¡Es hora del bingo!
+        </h1>
+        <p className="mt-3 text-gray-300 text-base sm:text-lg">
+          Únete a una partida o crea la tuya en minutos.
+        </p>
+      </div>
 
-      {showAlert && (
-        <Alert
-          className="fixed w-11/12 bottom-5 left-1/2 transform -translate-x-1/2 z-50"
-          color="red"
-          onClose={() => setShowAlert(false)}
-        >
-          Bingo no encontrado. Por favor, verifica el código.
-        </Alert>
-      )}
-
-      {/* Main Section */}
-      <section
-        className="flex justify-center items-center flex-grow bg-gray-50 p-4"
-      >
-        <div
-          className="w-full bg-black bg-opacity-75 p-5 rounded-lg shadow-2xl transition-all duration-300 ease-in-out transform hover:scale-105"
-          align="center"
-        >
-          <Typography color="white" variant="h6" className="mb-5">
-            ¡Bievenido jugador!
-          </Typography>
-          <Typography color="white" variant="small" className="mb-5">
-            Ingresa el código para jugar
-          </Typography>
-          <form onSubmit={goToBingo} className="flex flex-col items-center max-w-sm">
-            <Input
-              name="bingoCode"
-              type="text"
-              color="white"
-              label="Código"
-              className="text-center"
-              required
+      <div className="grid gap-6 md:grid-cols-2 w-full max-w-4xl">
+        {/* Jugar */}
+        <section className="rounded-2xl bg-white/95 p-7 shadow-2xl flex flex-col">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="rounded-xl bg-green-100 p-2.5">
+              <PlayIcon className="h-6 w-6 text-green-700" />
+            </span>
+            <h2 className="text-2xl font-bold text-gray-900">Jugar un bingo</h2>
+          </div>
+          <p className="text-gray-600 mb-6">
+            Escribe el código de la sala que te compartió el organizador.
+          </p>
+          <form onSubmit={goToJoin} className="mt-auto flex flex-col gap-3">
+            <label htmlFor="home-code" className="sr-only">
+              Código de la sala
+            </label>
+            <input
+              id="home-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Código de la sala"
+              autoComplete="off"
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-center text-lg font-semibold tracking-widest uppercase placeholder:normal-case placeholder:tracking-normal placeholder:font-normal focus:border-green-600 focus:ring-green-600"
             />
-            <button className="bg-blue-500 rounded-full text-white mt-3 py-2 px-4 hover:bg-blue-400 transition duration-300 ease-in-out shadow-lg hover:shadow-xl animate-pulse-infinite">
-              Entrar al juego
+            <button
+              type="submit"
+              className="flex items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 font-semibold text-white shadow-lg shadow-green-600/30 hover:bg-green-500 active:scale-[0.98] transition"
+            >
+              Entrar a la sala
+              <ArrowRightIcon className="h-5 w-5" />
             </button>
           </form>
-        </div>
-      </section>
+        </section>
 
-      {/* Footer */}
-      <footer className="w-full">
-        <img
-          src="https://ik.imagekit.io/6cx9tc1kx/FOOTER-NAVIDAD.png"
-          alt="Footer"
-          className="w-full object-contain"
-          style={{ aspectRatio: "1920 / 280" }}
-        />
-      </footer>
-    </div>
+        {/* Crear */}
+        <section className="rounded-2xl bg-gray-900/90 p-7 shadow-2xl ring-1 ring-white/10 flex flex-col">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="rounded-xl bg-indigo-500/20 p-2.5">
+              <SparklesIcon className="h-6 w-6 text-indigo-300" />
+            </span>
+            <h2 className="text-2xl font-bold text-white">Crear un bingo</h2>
+          </div>
+          <p className="text-gray-300 mb-4">
+            Diseña tus cartones, invita a los jugadores y dirige la partida en vivo.
+          </p>
+          <ul className="text-sm text-gray-400 space-y-1.5 mb-6">
+            <li>• Parte de una plantilla o desde cero</li>
+            <li>• Comparte un código o un enlace</li>
+            <li>• Saca balotas y valida ganadores al instante</li>
+          </ul>
+          <div className="mt-auto flex flex-col gap-3">
+            <Link
+              to={isOrganizer ? "/organizador" : "/organizador/registro"}
+              className="flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white shadow-lg shadow-indigo-500/30 hover:bg-indigo-400 active:scale-[0.98] transition"
+            >
+              {isOrganizer ? "Ir a mis bingos" : "Crear mi cuenta gratis"}
+              <ArrowRightIcon className="h-5 w-5" />
+            </Link>
+            {!isOrganizer && (
+              <Link
+                to="/organizador/ingresar"
+                className="text-center text-sm text-gray-300 hover:text-white"
+              >
+                ¿Ya tienes cuenta? <span className="font-semibold underline">Ingresa</span>
+              </Link>
+            )}
+          </div>
+        </section>
+      </div>
+    </PageShell>
   );
 };

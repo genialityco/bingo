@@ -67,7 +67,7 @@ export const CustomBingoViewHeader = ({
           )}
           {isTemplate !== "true" && (
             <Button>
-              <Link to={`/play-bingo/${bingoId}`}>Iniciar bingo</Link>
+              <Link to={`/organizador/bingos/${bingoId}/jugar`}>Iniciar bingo</Link>
             </Button>
           )}
           <Button

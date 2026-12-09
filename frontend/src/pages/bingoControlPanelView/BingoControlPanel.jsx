@@ -131,7 +131,7 @@ export const BingoControlPanel = () => {
 
   const generateInvitationLink = (bingoCode, bingoId) => {
     const baseURL = window.location.origin;
-    setInvitationLink(`${baseURL}/bingo-game/${bingoCode}/${bingoId}`);
+    setInvitationLink(`${baseURL}/jugar/${encodeURIComponent(bingoCode)}`);
   };
 
   const restartBingo = async () => {

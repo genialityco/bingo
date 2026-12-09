@@ -13,7 +13,7 @@ import { NewBingoContext } from "./context/NewBingoContext";
 import { useLoading } from "../../context/LoadingContext";
 
 import { useState, useContext, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { CustomBingoViewHeader } from "./components/CustomBingoViewHeader";
 import { CustomBingoTabs } from "./components/CustomBingoTabs";
 import {
@@ -21,16 +21,17 @@ import {
   handleBingoValuesImageUploads,
 } from "../../utils/imageUploadHelpers";
 
-const BingoConfig = () => {
+// Editor de una sala (/organizador/bingos/:id/editar) o de una plantilla
+// (/organizador/plantillas/:id/editar, /organizador/plantillas/nueva).
+const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
   const { bingo, updateBingo } = useContext(NewBingoContext);
   const { showLoading, hideLoading } = useLoading();
   const [newBingoCreated, setNewBingoCreated] = useState(null);
   const [modifiedBingoTemplate, setModifiedBingoTemplate] = useState(null);
 
-  const location = useLocation();
-  const searchParams = new URLSearchParams(location.search);
-  const bingoId = searchParams.get("bingoId");
-  const isTemplate = searchParams.get("isTemplate");
+  const { bingoId } = useParams();
+  // Los componentes hijos esperan "true" o null (antes venía de la URL).
+  const isTemplate = isTemplateProp ? "true" : null;
 
   const [showAlert, setShowAlert] = useState(false);
   const [alertData, setAlertData] = useState({
@@ -92,7 +93,7 @@ const BingoConfig = () => {
       if (status === "success") {
         alert(message);
       }
-      navigate("/list-bingos");
+      navigate("/organizador");
     } catch (error) {
       console.log("Error en el envio de la configuración del bingo", error);
       alert(
@@ -172,7 +173,7 @@ const BingoConfig = () => {
         let message = "Eliminado correctamente";
         triggerAlert(color, message);
         setTimeout(() => {
-          navigate("/list-bingos");
+          navigate("/organizador");
         }, 1000);
       }
     } catch (error) {
@@ -189,7 +190,7 @@ const BingoConfig = () => {
         let message = "Eliminado correctamente";
         triggerAlert(color, message);
         setTimeout(() => {
-          navigate("/list-bingos");
+          navigate("/organizador");
         }, 1000);
       }
     } catch (error) {

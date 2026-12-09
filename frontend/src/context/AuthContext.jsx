@@ -1,84 +1,57 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { loginAnonymously, logout, loginWithEmailPassword, registerWithEmailPassword } from "../services/authFirebaseService";
-import { onAuthStateChanged, EmailAuthProvider, linkWithCredential } from "firebase/auth";
+import { createContext, useContext, useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase-config";
+import {
+  loginAsPlayer,
+  loginOrganizer,
+  logout,
+  registerOrganizer,
+  resetPassword,
+} from "../services/authFirebaseService";
 
 export const AuthContext = createContext();
 
+// Dos tipos de sesión:
+// - Jugador: anónima, solo con nombre (user.isAnonymous).
+// - Organizador: cuenta con correo y contraseña (isOrganizer).
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [userName, setUserName] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
-      setUserName(currentUser ? currentUser.displayName : null);
+      setUserName(currentUser?.displayName || null);
       setLoading(false);
     });
-    return () => {
-      unsubscribe();
-      setLoading(true);
-    };
   }, []);
 
-  const handleLogout = async () => {
-    await logout();
-    setUser(null);
-    setUserName(null);
+  // onAuthStateChanged no avisa cuando solo cambia el perfil o la cuenta se
+  // vincula; se sincroniza a mano después de esas operaciones.
+  const sync = (u) => {
+    setUser(u);
+    setUserName(u?.displayName || null);
+    return u;
   };
 
-  const handleLoginAnonymously = async (displayName) => {
-    const result = await loginAnonymously(displayName);
-    setUser(result);
-    setUserName(displayName);
-    return result;
+  const value = {
+    user,
+    userName,
+    loading,
+    isOrganizer: !!user && !user.isAnonymous,
+    playAs: async (name) => sync(await loginAsPlayer(name)),
+    registerOrganizer: async (name, email, password) =>
+      sync(await registerOrganizer(name, email, password)),
+    loginOrganizer: async (email, password) => sync(await loginOrganizer(email, password)),
+    resetPassword,
+    handleLogout: async () => {
+      await logout();
+      sync(null);
+    },
   };
 
-  const handleRegisterWithEmail = async (email, password) => {
-    const result = await registerWithEmailPassword(email, password);
-    setUser(result.user);
-    setUserName(result.user.displayName);
-    return result.user;
-  };
-
-  const handleLoginWithEmail = async (email, password) => {
-    const result = await loginWithEmailPassword(email, password);
-    setUser(result.user);
-    setUserName(result.user.displayName);
-    return result.user;
-  };
-
-  const handleLinkAnonymousAccount = async (email, password) => {
-    const credential = EmailAuthProvider.credential(email, password);
-    if (user.isAnonymous) {
-      const result = await linkWithCredential(user, credential);
-      setUser(result.user);
-      setUserName(result.user.displayName);
-      return result.user;
-    } else {
-      throw new Error("User is not anonymous");
-    }
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        userName,
-        loading,
-        setUser,
-        auth,
-        handleLogout,
-        handleLoginAnonymously,
-        handleRegisterWithEmail,
-        handleLoginWithEmail,
-        handleLinkAnonymousAccount,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => useContext(AuthContext);
