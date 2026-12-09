@@ -52,7 +52,7 @@ class BingoTemplateServices {
 
   async listAllBingos(filter = {}) {
     try {
-      const bingos = await BingoTemplate.find(filter).sort({ created_at: -1 });
+      const bingos = await BingoTemplate.find(filter).sort({ _id: -1 });
       return bingos;
     } catch (error) {
       console.error("Error listing all bingos:", error);

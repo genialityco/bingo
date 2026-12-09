@@ -14,7 +14,7 @@ import { HomePage } from "./pages/HomePage";
 import { JoinGame } from "./pages/joinView/JoinGame";
 import { OrganizerAuth } from "./pages/authView/OrganizerAuth";
 import { PlayerBingoPage } from "./pages/playerBingoView/PlayerBingoPage";
-import BingosList from "./pages/customizeBingoView/BingosList";
+import { OrganizerDashboard } from "./pages/organizerView/OrganizerDashboard";
 import CustomizeBingo from "./pages/customizeBingoView/CustomizeBingo";
 import { BingoControlPanel } from "./pages/bingoControlPanelView/BingoControlPanel";
 import { BingoAddValue } from "./pages/bingoAddValueView/BingoAddValue";
@@ -58,7 +58,7 @@ function App() {
           {/* Organizador (también es el anfitrión de sus partidas) */}
           <Route path="/organizador/registro" element={<OrganizerAuth mode="register" />} />
           <Route path="/organizador/ingresar" element={<OrganizerAuth mode="login" />} />
-          <Route path="/organizador" element={organizer(<BingosList />)} />
+          <Route path="/organizador" element={organizer(<OrganizerDashboard />)} />
           <Route path="/organizador/plantillas/nueva" element={organizer(<CustomizeBingo isTemplate />)} />
           <Route path="/organizador/plantillas/:bingoId/editar" element={organizer(<CustomizeBingo isTemplate />)} />
           <Route path="/organizador/bingos/:bingoId/editar" element={organizer(<CustomizeBingo />)} />

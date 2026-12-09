@@ -96,7 +96,7 @@ class BingoServices {
 
   async getAllBingos(filter = {}) {
     try {
-      const bingos = await Bingo.find(filter).sort({ created_at: -1 });
+      const bingos = await Bingo.find(filter).sort({ _id: -1 });
       return bingos;
     } catch (error) {
       console.error("Error getting all bingos:", error);
