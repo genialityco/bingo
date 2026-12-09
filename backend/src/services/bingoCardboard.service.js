@@ -46,7 +46,7 @@ class BingoCardboardServices {
       const updateCardboard = await BingoCardboard.findByIdAndUpdate(
         id,
         updateData,
-        { new: true }
+        { returnDocument: "after" }
       );
       return updateCardboard;
     } catch (error) {

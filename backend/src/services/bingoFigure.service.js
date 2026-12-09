@@ -37,7 +37,7 @@ class BingoFigureServices {
       const updatedTemplate = await BingoFigure.findByIdAndUpdate(
         id,
         updateData,
-        { new: true }
+        { returnDocument: "after" }
       );
       return updatedTemplate;
     } catch (error) {

@@ -83,7 +83,7 @@ class BingoServices {
 
   async updateBingoCapacity(bingoId, capacity) {
     try {
-      const bingo = await Bingo.findByIdAndUpdate(bingoId, { capacity: capacity }, { new: true });
+      const bingo = await Bingo.findByIdAndUpdate(bingoId, { capacity: capacity }, { returnDocument: "after" });
       return bingo;
     } catch (error) {
       console.error("Error updating bingo capacity:", error);
@@ -107,7 +107,7 @@ class BingoServices {
         bingoId,
         { $push: { bingo_values: updateData } },
         {
-          new: true,
+          returnDocument: "after",
         }
       );
       return updatedBingo;
@@ -120,7 +120,7 @@ class BingoServices {
   async updateBingo(bingoId, updateData) {
     try {
       const updatedBingo = await Bingo.findByIdAndUpdate(bingoId, updateData, {
-        new: true,
+        returnDocument: "after",
       });
       return updatedBingo;
     } catch (error) {

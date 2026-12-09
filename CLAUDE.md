@@ -13,7 +13,7 @@ There are no tests in either project.
 
 ## Commands
 
-Backend (run from `backend/`):
+Backend (run from `backend/`, Node ≥ 22 per `engines`; Mongoose 9 needs ≥ 20.19):
 - `npm run dev` — dev server with `supervisor` auto-restart, `NODE_ENV=development` (loads `.env.development`).
 - `npm start` / `npm run prod` — production start (`prod` sets `NODE_ENV=production`; uses POSIX env syntax).
 - Default port 5000 (`PORT` env overrides).

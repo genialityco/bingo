@@ -33,7 +33,6 @@ yarn-error.log*
 src/config/firebase/service-account-file.json
 
 # Archivos de bloqueo de paquetes
-package-lock.json
 yarn.lock
 
 # Directorios de cobertura de pruebas
