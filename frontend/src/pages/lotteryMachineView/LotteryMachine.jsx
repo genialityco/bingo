@@ -166,7 +166,7 @@ const EscapeTube = ({ position, rotation, color }) => {
     mass: 1,
     position: position,
     rotation: rotation,
-    position: "Kinematic",
+    type: "Kinematic",
     args: [0.5, 0.5, 5, 32], // Radio superior, radio inferior, altura, segmentos
   }));
 

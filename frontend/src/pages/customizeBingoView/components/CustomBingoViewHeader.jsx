@@ -1,98 +1,93 @@
-import React, { useState } from "react";
-import {
-  Card,
-  CardBody,
-  Typography,
-  Button,
-  Switch,
-} from "@material-tailwind/react";
 import { Link } from "react-router-dom";
+import {
+  ArrowLeftIcon,
+  PlayIcon,
+  TrashIcon,
+  CheckIcon,
+} from "@heroicons/react/24/solid";
 
+// Encabezado del editor: volver al panel, título, estado y acciones.
+// - Sala: Guardar, Jugar y Eliminar.
+// - Plantilla existente: Guardar y Eliminar.
+// - Plantilla nueva: Crear plantilla.
 export const CustomBingoViewHeader = ({
-  handleSendUpdateTemplateBingo,
-  isPublish,
-  publishTemplate,
-  bingoId,
+  name,
   isTemplate,
-  deleteBingo,
-  deleteTemplate
+  isNew,
+  bingoId,
+  saving,
+  dirty,
+  onSave,
+  onDelete,
 }) => {
-  const [publish, setPublish] = useState(isPublish);
+  const kind = isTemplate ? "plantilla" : "bingo";
 
-  const handleToggleChange = () => {
-    const newPublishState = !publish;
-    setPublish(newPublishState);
-    publishTemplate(newPublishState);
+  const confirmDelete = () => {
+    if (window.confirm(`¿Eliminar ${isTemplate ? "la plantilla" : "el bingo"} «${name || "sin nombre"}»? No se puede deshacer.`)) {
+      onDelete();
+    }
   };
 
-  const deleteTemplateOrBingo = () => {
-    if(isTemplate) {
-      deleteTemplate();
-    } else {
-      deleteBingo();
+  const confirmLeave = (e) => {
+    if (dirty && !window.confirm("Tienes cambios sin guardar. ¿Salir de todas formas?")) {
+      e.preventDefault();
     }
-  }
+  };
 
   return (
-    <Card className="w-full shadow-none">
-      <CardBody className="flex flex-col justify-between items-center sm:flex-row gap-8">
-        <div className="flex items-center justify-center gap-2">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="w-10 h-10"
+    <div className="sticky top-16 z-30 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/organizador"
+            onClick={confirmLeave}
+            className="rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Volver a Mis bingos"
           >
-            <path
-              fillRule="evenodd"
-              d="M7.5 6a4.5 4.5 0 1 1 9 0 4.5 4.5 0 0 1-9 0ZM3.751 20.105a8.25 8.25 0 0 1 16.498 0 .75.75 0 0 1-.437.695A18.683 18.683 0 0 1 12 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 0 1-.437-.695Z"
-              clipRule="evenodd"
-            />
-          </svg>
-          <Typography variant="h6" color="blue-gray" className="mb-2">
-            Administrador Juego
-          </Typography>
+            <ArrowLeftIcon className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+              {isNew ? `Nueva ${kind}` : `Configurar ${kind}`}
+            </p>
+            <h1 className="truncate text-xl font-bold text-gray-900">{name || "Sin nombre"}</h1>
+          </div>
         </div>
-        {/* Botones con íconos */}
-        <div className="flex items-center gap-5">
-          {isTemplate === "true" && (
-            <div className="flex items-center gap-2">
-              <Typography variant="small">Público</Typography>
-              <Switch
-                color="blue"
-                checked={publish}
-                onChange={handleToggleChange}
-              />
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isNew && (
+            <span className={`mr-1 text-sm ${dirty ? "text-amber-700" : "text-gray-400"}`}>
+              {saving ? "" : dirty ? "Cambios sin guardar" : "Todo guardado"}
+            </span>
           )}
-          {isTemplate !== "true" && (
-            <Button>
-              <Link to={`/play-bingo/${bingoId}`}>Iniciar bingo</Link>
-            </Button>
-          )}
-          <Button
-            className="flex items-center gap-3"
-            onClick={(e) => handleSendUpdateTemplateBingo(e)}
-          >
-            Actualizar
-          </Button>
-          <Button className="flex items-center gap-3" onClick={() => deleteTemplateOrBingo()}>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              className="w-4 h-4"
+          {!isNew && (
+            <button
+              onClick={confirmDelete}
+              className="rounded-xl p-2.5 text-red-600 hover:bg-red-50"
+              aria-label={`Eliminar ${kind}`}
+              title={`Eliminar ${kind}`}
             >
-              <path
-                fillRule="evenodd"
-                d="M16.5 4.478v.227a48.816 48.816 0 0 1 3.878.512.75.75 0 1 1-.256 1.478l-.209-.035-1.005 13.07a3 3 0 0 1-2.991 2.77H8.084a3 3 0 0 1-2.991-2.77L4.087 6.66l-.209.035a.75.75 0 0 1-.256-1.478A48.567 48.567 0 0 1 7.5 4.705v-.227c0-1.564 1.213-2.9 2.816-2.951a52.662 52.662 0 0 1 3.369 0c1.603.051 2.815 1.387 2.815 2.951Zm-6.136-1.452a51.196 51.196 0 0 1 3.273 0C14.39 3.05 15 3.684 15 4.478v.113a49.488 49.488 0 0 0-6 0v-.113c0-.794.609-1.428 1.364-1.452Zm-.355 5.945a.75.75 0 1 0-1.5.058l.347 9a.75.75 0 1 0 1.499-.058l-.346-9Zm5.48.058a.75.75 0 1 0-1.498-.058l-.347 9a.75.75 0 0 0 1.5.058l.345-9Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            Eliminar
-          </Button>
+              <TrashIcon className="h-5 w-5" />
+            </button>
+          )}
+          <button
+            onClick={onSave}
+            disabled={saving || (!isNew && !dirty)}
+            className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            <CheckIcon className="h-4 w-4" />
+            {saving ? "Guardando…" : isNew ? "Crear plantilla" : "Guardar"}
+          </button>
+          {!isTemplate && !isNew && (
+            <Link
+              to={`/organizador/bingos/${bingoId}/jugar`}
+              onClick={confirmLeave}
+              className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-500"
+            >
+              <PlayIcon className="h-4 w-4" /> Jugar
+            </Link>
+          )}
         </div>
-      </CardBody>
-    </Card>
+      </div>
+    </div>
   );
 };

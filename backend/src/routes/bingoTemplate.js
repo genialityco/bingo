@@ -1,21 +1,17 @@
 import express from "express";
-import BingoTemplateController from "../controllers/bingoTemplateController.js";
+import BingoTemplateController from "../controllers/bingoTemplateController";
+import BingoTemplate from "../models/bingoTemplate";
+import { requireOrganizer, requireOwner, stripProtectedFields } from "../middleware/auth";
 
 const router = express.Router();
+const owner = [requireOrganizer, requireOwner(BingoTemplate)];
 
-// Ruta para crear un nuevo bingo
-router.post("/bingoTemplate", BingoTemplateController.createBingo);
-
-// Ruta para obtener un bingo por Id
-router.get("/bingoTemplate/:id", BingoTemplateController.getBingoById);
-
-// Ruta para actualizar un bingo
-router.put("/bingoTemplate/:id", BingoTemplateController.updateBingo);
-
-// Ruta para eliminar un bingo
-router.delete("/bingoTemplate/:id", BingoTemplateController.deleteBingo);
-
-// Ruta para obtener todos los bingos
-router.get("/bingoTemplate", BingoTemplateController.listAllBingos);
+// Plantillas: las propias del organizador más el catálogo público.
+// `is_public` no se acepta del cliente: el catálogo se administra con scripts/owner-tools.js.
+router.post("/bingoTemplate", requireOrganizer, stripProtectedFields("is_public"), BingoTemplateController.createBingo);
+router.get("/bingoTemplate", requireOrganizer, BingoTemplateController.listAllBingos);
+router.get("/bingoTemplate/:id", requireOrganizer, BingoTemplateController.getBingoById);
+router.put("/bingoTemplate/:id", ...owner, stripProtectedFields("is_public"), BingoTemplateController.updateBingo);
+router.delete("/bingoTemplate/:id", ...owner, BingoTemplateController.deleteBingo);
 
 export default router;

@@ -35,8 +35,11 @@ class BingoServices {
   async findBingoByField(fieldName, value) {
     try {
       if (fieldName === "bingo_code") {
+        // Los códigos nuevos van en mayúsculas; los antiguos conservan su forma.
         return await getCached(`code:${value}`, () =>
-          Bingo.findOne({ bingo_code: value }).populate("bingo_figure").lean()
+          Bingo.findOne({ bingo_code: { $in: [value, value.toUpperCase()] } })
+            .populate("bingo_figure")
+            .lean()
         );
       }
       const query = {};
@@ -91,9 +94,9 @@ class BingoServices {
     }
   }
 
-  async getAllBingos() {
+  async getAllBingos(filter = {}) {
     try {
-      const bingos = await Bingo.find({});
+      const bingos = await Bingo.find(filter).sort({ _id: -1 });
       return bingos;
     } catch (error) {
       console.error("Error getting all bingos:", error);

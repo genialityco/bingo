@@ -3,52 +3,48 @@ import {
   signInAnonymously,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  linkWithCredential,
+  sendPasswordResetEmail,
   signOut,
-  updateProfile
+  updateProfile,
 } from "firebase/auth";
 
-// Autenticación anónima
-export const loginAnonymously = async (displayName) => {
-  try {
-    const result = await signInAnonymously(auth);
-    if (result.user) {
-      await updateProfile(result.user, { displayName });
-      return result.user;
-    }
-  } catch (error) {
-    console.error(error);
-    return null;
+// Las funciones lanzan el error de Firebase: la UI lo traduce con
+// utils/authErrors.js para mostrar un mensaje útil.
+
+// Jugador: sesión anónima con su nombre visible. Si ya tiene sesión, solo
+// actualiza el nombre.
+export const loginAsPlayer = async (displayName) => {
+  const user = auth.currentUser || (await signInAnonymously(auth)).user;
+  if (user.displayName !== displayName) {
+    await updateProfile(user, { displayName });
   }
+  return user;
 };
 
-// Iniciar sesión con email y contraseña
-export const loginWithEmailPassword = async (email, password) => {
-  try {
-    const result = await signInWithEmailAndPassword(auth, email, password);
-    return result;
-  } catch (error) {
-    console.error(error);
-    return null;
+// Organizador: si venía jugando como invitado, se convierte esa sesión en su
+// cuenta (conserva el mismo uid y sus cartones). Si no, se crea una nueva.
+export const registerOrganizer = async (name, email, password) => {
+  const current = auth.currentUser;
+  let user;
+  if (current?.isAnonymous) {
+    const credential = EmailAuthProvider.credential(email, password);
+    user = (await linkWithCredential(current, credential)).user;
+  } else {
+    user = (await createUserWithEmailAndPassword(auth, email, password)).user;
   }
+  await updateProfile(user, { displayName: name });
+  // Fuerza un token nuevo: el anterior decía "anonymous".
+  await user.getIdToken(true);
+  return user;
 };
 
-// Registro con email y contraseña
-export const registerWithEmailPassword = async (email, password) => {
-  try {
-    const result = await createUserWithEmailAndPassword(auth, email, password);
-    return result;
-  } catch (error) {
-    console.error(error);
-    return null;
-  }
+export const loginOrganizer = async (email, password) => {
+  const result = await signInWithEmailAndPassword(auth, email, password);
+  return result.user;
 };
 
-// Cerrar sesión
-export const logout = async () => {
-  try {
-    const result = await signOut(auth);
-    return result;
-  } catch (error) {
-    console.error(error);
-  }
-};
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
+
+export const logout = () => signOut(auth);

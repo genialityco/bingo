@@ -1,23 +1,27 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Alert } from "@material-tailwind/react";
-import { useParams } from "react-router-dom";
-import { shuffle } from "../../utils/AuxiliaryFunctions";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import io from "socket.io-client";
+import {
+  ArrowPathIcon,
+  ArrowsPointingInIcon,
+  ArrowsPointingOutIcon,
+  ArrowsRightLeftIcon,
+  Squares2X2Icon,
+} from "@heroicons/react/24/solid";
+import { shuffle } from "../../utils/AuxiliaryFunctions";
 import bingoServices from "../../services/bingoService";
 import bingoCardboardService from "../../services/bingoCardboardService";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
+import { stageBackgroundStyle } from "../../utils/stageBackground";
+import { CLAIM } from "../../components/Bingo/ballUtils";
+import { ClaimSpotlight } from "../../components/Bingo/Claims";
 import { MessageDialog } from "./components/MessageDialog";
 import { PlayerBingoCard } from "./components/PlayerBingoCard";
-import { BallotHistoryTable } from "./components/BallotHistoryTable";
-import { DesktopVideo, ChatPanel } from "./components/VideoChat";
-import { ShowLastBallot } from "./components/ShowLastBallot";
-import {
-  MegaphoneIcon,
-  ArrowPathIcon,
-  ArrowsRightLeftIcon,
-} from "@heroicons/react/24/solid";
-import dayjs from "dayjs";
+import { ActivityFeed, DrawnBallots, NowPlaying, Panel, Sheet, Toast } from "./components/GamePanels";
+import { useFitWidth, useFullscreen, useIsMobile } from "./components/useCardLayout";
+import { useGameSounds } from "./components/useGameSounds";
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_SERVER_URL;
 
@@ -35,48 +39,40 @@ const SOCKET_OPTIONS = {
 
 // Las marcas del cartón se guardan agrupadas: varios clics seguidos = una escritura.
 const SAVE_MARKS_DELAY_MS = 800;
+// Balotas anteriores que se muestran junto a la actual.
+const PREVIOUS_SHOWN = 5;
+// La validación tarda ~10s en el servidor; pasado esto se vuelve a habilitar el botón.
+const CLAIM_TIMEOUT_MS = 25000;
+
+const claimStatus = (status) =>
+  status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
 
 export const PlayerBingoPage = () => {
   const { user, userName } = useAuth();
   const { showLoading, hideLoading } = useLoading();
-  const { bingoCode, bingoId } = useParams();
+  const { bingoCode } = useParams();
+  const playSound = useGameSounds();
+  // El id interno se obtiene al buscar la sala por su código.
+  const [bingoId, setBingoId] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  // Sin cartón en esta sala: el jugador elige uno nuevo o recupera uno con su código.
+  const [needsCardboardChoice, setNeedsCardboardChoice] = useState(false);
 
-  // Game state
+  // Estado del juego
   const [bingoConfig, setBingoConfig] = useState(null);
-  const [bingoCard, setBingoCard] = useState(
-    JSON.parse(localStorage.getItem("bingoCard"))
-      ? JSON.parse(localStorage.getItem("bingoCard"))
-      : "",
-  );
+  const [bingoCard, setBingoCard] = useState("");
   const [rows, setRows] = useState();
   const [cols, setCols] = useState();
   const [ballotsHistory, setBallotsHistory] = useState([]);
-  // lastBallot is tracked for game state but displayed via the video stream
-  const [, setLastBallot] = useState("");
-  const [userNickname, setUserNickname] = useState(
-    JSON.parse(localStorage.getItem("userId"))
-      ? JSON.parse(localStorage.getItem("userId"))
-      : "",
-  );
-  const [cardboardCode, setCardboardCode] = useState(
-    JSON.parse(localStorage.getItem("cardboard_code"))
-      ? JSON.parse(localStorage.getItem("cardboard_code"))
-      : "",
-  );
+  const [userNickname, setUserNickname] = useState("");
+  const [cardboardCode, setCardboardCode] = useState("");
   const [cardboardId, setCardboardId] = useState("");
 
-  // UI state
-  const [showAlert, setShowAlert] = useState(false);
-  const [alertData, setAlertData] = useState({
-    color: "lightBlue",
-    message: "",
-  });
-  const [messageLastBallot, setMessageLastBallot] = useState(
-    "¡El juego aún no ha iniciado!",
-  );
+  // Interfaz
+  const [toast, setToast] = useState(null);
+  const [spotlight, setSpotlight] = useState(null);
+  const [myClaimPending, setMyClaimPending] = useState(false);
   const [logs, setLogs] = useState([]);
-  const [message, setMessage] = useState("");
-  const [chat, setChat] = useState([]);
 
   const socketRef = useRef(null);
   // Los listeners del socket se registran una vez; leen los handlers más
@@ -85,40 +81,55 @@ export const PlayerBingoPage = () => {
   const historyLengthRef = useRef(0);
   const pendingMarksRef = useRef(null);
   const marksTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
+  const claimTimerRef = useRef(null);
+
+  const showToast = (message, tone = "info", ms = 3500) => {
+    clearTimeout(toastTimerRef.current);
+    setToast({ id: Date.now(), message, tone });
+    toastTimerRef.current = setTimeout(() => setToast(null), ms);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      clearTimeout(claimTimerRef.current);
+    },
+    [],
+  );
 
   const getBingo = async () => {
-    if (bingoCode) {
-      const response = await bingoServices.findBingoByField(
-        "bingo_code",
-        bingoCode,
-        showLoading,
-        hideLoading,
-      );
-      if (response.status === "Success") {
-        const [rows, cols] = response.data.dimensions.split("x").map(Number);
-        setBingoConfig(response.data);
-        getBallotsHistory(response.data.history_of_ballots);
-        setRows(rows);
-        setCols(cols);
-
-        if (user && userName) {
-          setUserNickname(userName);
-          initialValidation(response.data, rows, cols);
-        } else {
-          setShowAlert(true);
-          setAlertData({
-            color: "red",
-            message: "Debes iniciar sesión para poder jugar",
-          });
-          setTimeout(() => setShowAlert(false), 1000);
-        }
-      }
+    let response;
+    try {
+      response = await bingoServices.findBingoByField("bingo_code", bingoCode, showLoading, hideLoading);
+    } catch {
+      setNotFound(true);
+      return;
     }
+    if (response?.status !== "Success") {
+      setNotFound(true);
+      return;
+    }
+    const bingo = response.data;
+    const [rows, cols] = bingo.dimensions.split("x").map(Number);
+    setBingoId(bingo._id);
+    setBingoConfig(bingo);
+    setRows(rows);
+    setCols(cols);
+
+    const history = bingo.history_of_ballots || [];
+    historyLengthRef.current = history.length;
+    setBallotsHistory(history);
+
+    setUserNickname(userName);
+    initialValidation(bingo);
   };
 
+  // Sin sesión o sin nombre, el jugador pasa primero por /jugar.
+  const mustJoinFirst = !user || !userName;
+
   useEffect(() => {
-    getBingo();
-  }, [user, userName, bingoId]);
+    if (!mustJoinFirst) getBingo();
+  }, [user?.uid, userName, bingoCode]);
 
   // Una sola conexión por página y por bingo. Al conectar (y en cada
   // reconexión) se une a la sala del bingo y recibe el estado actual en el ack.
@@ -135,10 +146,7 @@ export const PlayerBingoPage = () => {
     });
     socket.on("userConnected", (data) => handlersRef.current.addLog(data.message));
     socket.on("ballotsUpdate", (state) => handlersRef.current.applyBingoState(state));
-    socket.on("sangBingo", (data) => handlersRef.current.handleSocketSangBingo(data));
-    socket.on("chat message", (msg) => {
-      setChat((prevChat) => [...prevChat, msg]);
-    });
+    socket.on("sangBingo", (data) => handlersRef.current.handleSangBingo(data));
 
     return () => {
       socket.disconnect();
@@ -161,68 +169,49 @@ export const PlayerBingoPage = () => {
     };
   }, []);
 
-  const initialValidation = async (bingo, rows, cols) => {
+  const loadCardboard = (cardboard, message) => {
+    setNeedsCardboardChoice(false);
+    setUserNickname(cardboard.playerName);
+    setCardboardCode(cardboard.cardboard_code);
+    setCardboardId(cardboard._id);
+    setBingoCard(cardboard.game_card_values);
+    showToast(message, "success", 2000);
+  };
+
+  // Si ya tiene cartón en esta sala, lo carga. Si no, le pregunta si quiere
+  // uno nuevo o recuperar uno con su código (no se crea ninguno a ciegas).
+  const initialValidation = async (bingo) => {
     const result = await bingoCardboardService.findCardboardsByFields(
-      { userId: user.uid, bingoId: bingoId },
+      { userId: user.uid, bingoId: bingo._id },
       showLoading,
       hideLoading,
     );
     if (result.status === "Success") {
-      setUserNickname(result.data[0].playerName);
-      setCardboardCode(result.data[0].cardboard_code);
-      setCardboardId(result.data[0]._id);
-      setBingoCard(result.data[0].game_card_values);
-      setShowAlert(true);
-      setAlertData({ color: "green", message: "¡Ya puedes empezar a jugar!" });
-      setTimeout(() => setShowAlert(false), 1000);
+      loadCardboard(result.data[0], "¡Ya puedes empezar a jugar!");
     } else {
-      generateBingoCard(
-        bingo._id,
-        bingo.bingo_values,
-        bingo.positions_disabled,
-        rows,
-        cols,
-      );
+      setNeedsCardboardChoice(true);
     }
   };
 
+  const createNewCardboard = () => {
+    generateBingoCard(bingoConfig._id, bingoConfig.bingo_values, bingoConfig.positions_disabled, rows, cols);
+    setNeedsCardboardChoice(false);
+  };
+
+  // Recupera un cartón (por ejemplo, desde otro dispositivo) con su código.
   const getExistingCardboard = async (code) => {
-    const result = await bingoCardboardService.findCardboardsByFields(
-      { cardboard_code: code },
-      showLoading,
-      hideLoading,
-    );
-    if (result.status === "Success") {
-      setUserNickname(result.data[0].playerName);
-      setCardboardCode(result.data[0].cardboard_code);
-      setCardboardId(result.data[0]._id);
-      setBingoCard(result.data[0].game_card_values);
-      setShowAlert(true);
-      setAlertData({
-        color: "green",
-        message: "Cartón obtenido correctamente.",
-      });
-      setTimeout(() => setShowAlert(false), 1000);
+    try {
+      const cardboard = await bingoCardboardService.claimCardboard(code, showLoading, hideLoading);
+      if (String(cardboard.bingoId) !== String(bingoId)) {
+        showToast("Ese cartón es de otra sala.", "error");
+        return false;
+      }
+      loadCardboard(cardboard, "Cartón recuperado correctamente.");
+      return true;
+    } catch {
+      showToast("No encontramos un cartón con ese código.", "error");
+      return false;
     }
-  };
-
-  const sendChat = (e) => {
-    e.preventDefault();
-    const date = dayjs().format("YYYY-MM-DD HH:mm:ss");
-    const dataMessage = {
-      userId: user.uid,
-      userName: userName,
-      message: message,
-      date,
-    };
-    socketRef.current?.emit("chat message", dataMessage);
-    setChat((prevChat) => [...prevChat, dataMessage]);
-    setMessage("");
-  };
-
-  const handleSocketSangBingo = (data) => {
-    handleSangBingo(data);
-    addBingoSingingLog(data);
   };
 
   const addLog = (message) => {
@@ -239,18 +228,18 @@ export const PlayerBingoPage = () => {
     historyLengthRef.current = history.length;
     setBallotsHistory(history);
 
-    if (history.length > 0) {
-      setLastBallot(history[history.length - 1]);
-      if (history.length !== previousLength) {
-        setMessageLastBallot("¡El juego ha comenzado!");
-      }
-    } else if (previousLength > 0) {
-      setLastBallot("");
+    if (history.length > 0 && previousLength === 0) {
+      playSound("start");
+      showToast("¡Comenzó el juego!", "success");
+    } else if (history.length === 0 && previousLength > 0) {
+      playSound("restart");
+      showToast("El anfitrión reinició el bingo. ¡Nueva ronda!", "warning", 5000);
       resetGame();
     }
 
     if (state.figureChanged) {
-      getBallotsHistory();
+      refreshBingo();
+      showToast("Cambió la figura para ganar.", "info", 5000);
     }
   };
 
@@ -260,125 +249,92 @@ export const PlayerBingoPage = () => {
     }
   };
 
-  const addBingoSingingLog = (data) => {
-    const { userId, status } = data;
-    if (userId === userNickname) {
-      status === "Validando"
-        ? addLog(`¡Has cantado bingo!`)
-        : status
-          ? addLog(`¡Has ganado el bingo!`)
-          : addLog(`¡Aún no ganas el bingo!`);
-    } else {
-      status === "Validando"
-        ? addLog(`¡El jugador ${userId} ha cantado bingo!`)
-        : status
-          ? addLog(`¡El jugador ${userId} ha ganado el bingo!`)
-          : addLog(`¡El jugador ${userId} aún no gana el bingo!`);
-    }
-  };
-
   const handleSangBingo = (data) => {
     const { userId, status } = data;
-    let message, color;
-    if (userId === userNickname) {
-      setMessageLastBallot("¡Alguien ha cantado, estamos validando!");
-      message =
-        status === "Validando"
-          ? "Estamos validando el juego, ¡espera un momento!"
-          : status
-            ? "Felicidades! Eres el ganador!."
-            : "Lo sentimos, no has ganado, revisa las balotas.";
-      color = status === "Validando" ? "gray" : status ? "green" : "red";
-      setMessageLastBallot(message);
-    } else {
-      message =
-        status === "Validando"
-          ? "Alguien ha cantado, ¡espera un momento!"
-          : status
-            ? "Alguien ha cantado y es un ganador."
-            : "Lo sentimos, no es un ganador esta vez.";
-      color = status === "Validando" ? "gray" : status ? "green" : "red";
-      setMessageLastBallot(message);
+    const isMe = userId === userNickname;
+    const claim = { user: userId, status: claimStatus(status), cardboardCode: data.cardboardCode, isMe };
+
+    if (claim.status === CLAIM.VALIDATING) playSound("validating");
+    else if (claim.status === CLAIM.WINNER) playSound("winner");
+    else if (isMe) playSound("noWin");
+
+    if (isMe) {
+      setMyClaimPending(claim.status === CLAIM.VALIDATING);
+      setSpotlight(claim);
+      addLog(
+        claim.status === CLAIM.VALIDATING
+          ? "Cantaste bingo."
+          : claim.status === CLAIM.WINNER
+            ? "¡Ganaste el bingo!"
+            : "Tu cartón aún no completa la figura.",
+      );
+      return;
     }
-    setAlertData({ color, message });
-    setShowAlert(true);
-    setTimeout(() => setShowAlert(false), 6000);
+
+    if (claim.status === CLAIM.VALIDATING) {
+      showToast(`${userId} cantó bingo. Revisando su cartón…`, "warning", 6000);
+      addLog(`${userId} cantó bingo.`);
+    } else if (claim.status === CLAIM.WINNER) {
+      setSpotlight(claim);
+      addLog(`¡${userId} ganó el bingo!`);
+    } else {
+      showToast(`A ${userId} le faltó. ¡Seguimos jugando!`, "info", 4000);
+      addLog(`A ${userId} aún le falta.`);
+    }
   };
 
   const handleBingoCall = async () => {
+    if (myClaimPending || !bingoCard) return;
+    setMyClaimPending(true);
+    // Si el resultado no llega por socket (p. ej. reconexión), se libera el botón.
+    clearTimeout(claimTimerRef.current);
+    claimTimerRef.current = setTimeout(() => setMyClaimPending(false), CLAIM_TIMEOUT_MS);
     try {
-      await bingoServices.sangBingo(
-        bingoCard,
-        bingoConfig._id,
-        userNickname,
-        cardboardCode,
-      );
+      await bingoServices.sangBingo(bingoCard, bingoConfig._id, userNickname, cardboardCode);
     } catch (error) {
-      console.error(error);
+      setMyClaimPending(false);
+      const status = error?.response?.status;
+      showToast(
+        status === 429 ? "Tu cartón ya se está revisando." : "No pudimos enviar tu bingo. Intenta de nuevo.",
+        "error",
+      );
     }
   };
 
-  async function generateRandomAlphanumeric(length) {
-    const characters =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    let code;
-    let existingCardboards;
-    do {
-      code = "";
-      for (let i = 0; i < length; i++) {
-        code += characters.charAt(
-          Math.floor(Math.random() * characters.length),
-        );
-      }
-      existingCardboards = await bingoCardboardService.findCardboardsByFields(
-        { cardboard_code: code },
-        showLoading,
-        hideLoading,
-      );
-    } while (existingCardboards.response.data.status === "Success");
-    return code;
-  }
-
+  // Guarda el cartón recién generado. Si el jugador ya tenía uno en esta sala
+  // ("Cambiar"), lo reemplaza en lugar de crear otro. El código lo genera el servidor.
   const saveCardboard = async (id, card) => {
-    const bingoIdVal = bingoConfig ? bingoConfig._id : id;
-    const cardboard_code = await generateRandomAlphanumeric(6);
-    const game_card_values = bingoCard ? bingoCard : card;
-
     try {
+      if (cardboardId) {
+        pendingMarksRef.current = null;
+        clearTimeout(marksTimerRef.current);
+        await bingoCardboardService.updateCardboard(cardboardId, { game_card_values: card });
+        return;
+      }
       const cardboardSaved = await bingoCardboardService.createCardboard(
         {
           playerName: userName,
-          bingoId: bingoIdVal,
-          cardboard_code,
-          game_card_values,
-          userId: user.uid,
+          bingoId: bingoConfig ? bingoConfig._id : id,
+          game_card_values: card,
         },
         showLoading,
         hideLoading,
       );
       setCardboardId(cardboardSaved.data._id);
-      setCardboardCode(cardboard_code);
+      setCardboardCode(cardboardSaved.data.cardboard_code);
     } catch (error) {
       console.error("Error saving cardboard:", error);
     }
   };
 
-  const resetGame = async (localReset = false) => {
-    if (cardboardId) {
-      const resetMarkedSquares = bingoCard.map((square) =>
-        square.value === "Disabled" ? square : { ...square, isMarked: false },
-      );
-      setBingoCard(resetMarkedSquares);
-      updateMarkSquare(resetMarkedSquares, cardboardId);
-      if (!localReset) {
-        setMessageLastBallot(
-          "¡El bingo ha sido reiniciado, comienza una nueva ronda!",
-        );
-      }
-      getBallotsHistory();
-    } else {
-      console.error("No existe cardboardId");
-    }
+  // Quita las marcas del cartón (las casillas libres se quedan).
+  const resetGame = () => {
+    if (!cardboardId || !bingoCard) return;
+    const resetMarkedSquares = bingoCard.map((square) =>
+      square.value === "Disabled" ? square : { ...square, isMarked: false },
+    );
+    setBingoCard(resetMarkedSquares);
+    updateMarkSquare(resetMarkedSquares, cardboardId);
   };
 
   const generateBingoCard = (id, values, positionsDisabled, rows, cols) => {
@@ -400,42 +356,23 @@ export const PlayerBingoPage = () => {
     });
 
     let shuffledValues = shuffle(values);
-    let valuesWithPositions = shuffledValues.filter(
-      (value) => value.positions.length > 0,
-    );
-    let valuesWithoutPositions = shuffledValues.filter(
-      (value) => value.positions.length === 0,
-    );
+    let valuesWithPositions = shuffledValues.filter((value) => value.positions.length > 0);
+    let valuesWithoutPositions = shuffledValues.filter((value) => value.positions.length === 0);
     let assignedValues = new Set();
 
     valuesWithPositions.forEach((value) => {
       value.positions.forEach((pos) => {
-        if (
-          pos >= 0 &&
-          pos < rows * cols &&
-          card[pos].value === null &&
-          !assignedValues.has(value.carton_value)
-        ) {
-          card[pos] = {
-            ...card[pos],
-            value: value.carton_value,
-            type: value.carton_type,
-            _id: value._id,
-          };
+        if (pos >= 0 && pos < rows * cols && card[pos].value === null && !assignedValues.has(value.carton_value)) {
+          card[pos] = { ...card[pos], value: value.carton_value, type: value.carton_type, _id: value._id };
           assignedValues.add(value.carton_value);
         }
       });
     });
 
     valuesWithoutPositions.forEach((value) => {
-      let availablePositions = card.flatMap((cell, index) =>
-        cell.value === null ? index : [],
-      );
+      let availablePositions = card.flatMap((cell, index) => (cell.value === null ? index : []));
       if (availablePositions.length > 0) {
-        let chosenPosition =
-          availablePositions[
-            Math.floor(Math.random() * availablePositions.length)
-          ];
+        let chosenPosition = availablePositions[Math.floor(Math.random() * availablePositions.length)];
         if (!assignedValues.has(value.carton_value)) {
           card[chosenPosition] = {
             ...card[chosenPosition],
@@ -453,28 +390,13 @@ export const PlayerBingoPage = () => {
   };
 
   const handleMarkSquare = (item, index) => {
-    if (item.value !== "Disabled") {
-      setBingoCard((currentMarks) => {
-        const currentMark = currentMarks[index];
-        const newMarkStatus = !currentMark.isMarked;
-
-        if (
-          newMarkStatus === currentMark.isMarked &&
-          item._id === currentMark.value
-        ) {
-          return currentMarks;
-        }
-
-        const updatedMarks = [...currentMarks];
-        updatedMarks[index] = {
-          ...updatedMarks[index],
-          isMarked: newMarkStatus,
-        };
-
-        updateMarkSquare(updatedMarks, cardboardId);
-        return updatedMarks;
-      });
-    }
+    if (item.value === "Disabled") return;
+    setBingoCard((currentMarks) => {
+      const updatedMarks = [...currentMarks];
+      updatedMarks[index] = { ...updatedMarks[index], isMarked: !currentMarks[index].isMarked };
+      updateMarkSquare(updatedMarks, cardboardId);
+      return updatedMarks;
+    });
   };
 
   const updateMarkSquare = (updatedMarks, cardboardId) => {
@@ -490,249 +412,237 @@ export const PlayerBingoPage = () => {
     pendingMarksRef.current = null;
     if (!pending?.cardboardId) return;
     bingoCardboardService
-      .updateCardboard(pending.cardboardId, {
-        game_card_values: pending.updatedMarks,
-      })
+      .updateCardboard(pending.cardboardId, { game_card_values: pending.updatedMarks })
       .catch((error) => console.error("Error guardando el cartón:", error));
   }
 
-  const getBallotsHistory = async () => {
+  // Vuelve a pedir el bingo (p. ej. cuando cambia la figura).
+  const refreshBingo = async () => {
     const response = await bingoServices.getBingoById(bingoId);
     setBingoConfig(response);
     setBallotsHistory(response.history_of_ballots);
     historyLengthRef.current = response.history_of_ballots.length;
+  };
 
-    if (response.history_of_ballots.length > 0) {
-      const lastBallotId =
-        response.history_of_ballots[response.history_of_ballots.length - 1];
-      setLastBallot(lastBallotId);
-      setMessageLastBallot("¡El juego ha comenzado!");
-    }
+  const clearMarks = () => {
+    if (window.confirm("¿Quitar todas las marcas de tu cartón?")) resetGame();
   };
 
   const changeCardboard = () => {
-    generateBingoCard(
-      bingoConfig._id,
-      bingoConfig.bingo_values,
-      bingoConfig.positions_disabled,
-      rows,
-      cols,
+    if (!window.confirm("¿Cambiar tu cartón por uno nuevo? El actual se reemplaza.")) return;
+    generateBingoCard(bingoConfig._id, bingoConfig.bingo_values, bingoConfig.positions_disabled, rows, cols);
+    showToast("Tienes un cartón nuevo.", "success", 2000);
+  };
+
+  handlersRef.current = { applyBingoState, announcePlayer, addLog, handleSangBingo };
+
+  // Balotas que han salido, en orden, con su valor completo.
+  const drawnBallots = useMemo(() => {
+    const byId = new Map((bingoConfig?.bingo_values || []).map((v) => [String(v._id), v]));
+    return ballotsHistory.map((id) => byId.get(String(id))).filter(Boolean);
+  }, [ballotsHistory, bingoConfig]);
+  const current = drawnBallots[drawnBallots.length - 1] || null;
+  const previous = drawnBallots.slice(-1 - PREVIOUS_SHOWN, -1).reverse();
+  const figure = bingoConfig?.bingo_figure;
+
+  // El cartón completa la figura con lo que el jugador marcó y ya salió
+  // (la misma regla que valida el servidor, más las marcas del jugador).
+  const figureReady = useMemo(() => {
+    const indexes = figure?.index_to_validate || [];
+    if (!indexes.length || !bingoCard) return false;
+    const drawn = new Set(ballotsHistory.map(String));
+    return indexes.every((i) => {
+      const cell = bingoCard[i];
+      return !!cell && (cell.value === "Disabled" || (cell.isMarked && drawn.has(String(cell._id))));
+    });
+  }, [figure, bingoCard, ballotsHistory]);
+
+  const closeSpotlight = useCallback(() => setSpotlight(null), []);
+
+  // El cartón se ajusta al espacio que queda en pantalla: siempre se ve completo.
+  const isMobile = useIsMobile();
+  const fullscreen = useFullscreen();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const cardAreaRef = useRef(null);
+  const cardRef = useRef(null);
+  const cardWidth = useFitWidth(cardAreaRef, cardRef, { ready: Boolean(bingoConfig) });
+
+  if (mustJoinFirst) {
+    return <Navigate to={`/jugar?codigo=${encodeURIComponent(bingoCode)}`} replace />;
+  }
+
+  if (notFound) {
+    return (
+      <div
+        className="flex min-h-[calc(100dvh-4rem)] flex-col items-center justify-center gap-4 px-4 text-center"
+        style={stageBackgroundStyle()}
+      >
+        <p className="text-xl font-semibold text-white">No encontramos la sala «{bingoCode}».</p>
+        <Link to="/jugar" className="rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-white hover:bg-green-500">
+          Probar con otro código
+        </Link>
+      </div>
     );
-  };
+  }
 
-  handlersRef.current = {
-    applyBingoState,
-    announcePlayer,
-    addLog,
-    handleSocketSangBingo,
-  };
+  const gameStarted = ballotsHistory.length > 0;
+  const total = bingoConfig?.bingo_values?.length || 0;
+  const hint = figureReady
+    ? "¡Completaste la figura! Canta ya."
+    : "Marca las balotas que salgan y canta al completar la figura.";
 
-  const [showChat, setShowChat] = useState(false);
+  const bingoButton = (
+    <motion.button
+      type="button"
+      onClick={handleBingoCall}
+      disabled={myClaimPending || !bingoCard}
+      whileTap={{ scale: 0.95 }}
+      className={`relative w-full overflow-hidden rounded-2xl font-black uppercase tracking-wide shadow-2xl transition-colors disabled:cursor-not-allowed ${
+        isMobile ? "py-3 text-2xl" : "py-4 text-3xl"
+      } ${
+        myClaimPending
+          ? "bg-white/15 text-white/60"
+          : figureReady
+            ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#451a03] shadow-amber-500/40 ring-4 ring-amber-200/60"
+            : "bg-gradient-to-b from-green-500 to-green-700 text-white shadow-green-900/40"
+      }`}
+    >
+      {figureReady && !myClaimPending && (
+        <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-shine bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+      )}
+      <span className="relative">{myClaimPending ? "Revisando…" : "¡Bingo!"}</span>
+    </motion.button>
+  );
 
-  const ActionButtons = ({ mobile = false }) => (
-    <div className={`flex justify-center ${mobile ? "gap-2" : "gap-3"} py-3 shrink-0`}>
-      <button
-        onClick={handleBingoCall}
-        className={`
-          flex items-center gap-1.5 font-semibold rounded-lg
-          bg-gradient-to-r from-green-500 to-green-700
-          hover:from-green-400 hover:to-green-600
-          text-white shadow-lg shadow-green-600/25 hover:shadow-green-600/40
-          active:scale-95 transition-all duration-150
-          ${mobile ? "px-3 py-2 text-xs" : "px-4 py-2.5 text-sm"}
-        `}
-      >
-        <MegaphoneIcon className={mobile ? "h-3.5 w-3.5" : "h-4 w-4"} />
-        {mobile ? "Cantar" : "Cantar Loteria"}
+  const actionClass =
+    "flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-semibold text-white ring-1 ring-white/10 hover:bg-white/20 disabled:opacity-40";
+  const cardActions = (
+    <div className="flex flex-wrap justify-center gap-2">
+      <button type="button" onClick={clearMarks} disabled={!bingoCard} className={actionClass}>
+        <ArrowPathIcon className="h-4 w-4" />
+        Limpiar marcas
       </button>
-      <button
-        onClick={() => resetGame(true)}
-        className={`
-          flex items-center gap-1.5 font-semibold rounded-lg
-          bg-gradient-to-r from-blue-500 to-indigo-600
-          hover:from-blue-400 hover:to-indigo-500
-          text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40
-          active:scale-95 transition-all duration-150
-          ${mobile ? "px-3 py-2 text-xs" : "px-4 py-2.5 text-sm"}
-        `}
-      >
-        <ArrowPathIcon className={mobile ? "h-3.5 w-3.5" : "h-4 w-4"} />
-        Limpiar
-      </button>
-      <button
-        onClick={changeCardboard}
-        className={`
-          flex items-center gap-1.5 font-semibold rounded-lg
-          bg-gradient-to-r from-gray-500 to-gray-600
-          hover:from-gray-400 hover:to-gray-500
-          text-white shadow-lg shadow-gray-500/20 hover:shadow-gray-500/35
-          active:scale-95 transition-all duration-150
-          ${mobile ? "px-3 py-2 text-xs" : "px-4 py-2.5 text-sm"}
-        `}
-      >
-        <ArrowsRightLeftIcon className={mobile ? "h-3.5 w-3.5" : "h-4 w-4"} />
-        Cambiar
-      </button>
+      {!gameStarted && (
+        <button
+          type="button"
+          onClick={changeCardboard}
+          disabled={!bingoCard}
+          title="Solo antes de que salga la primera balota"
+          className={actionClass}
+        >
+          <ArrowsRightLeftIcon className="h-4 w-4" />
+          Cambiar cartón
+        </button>
+      )}
     </div>
   );
 
+  const FullscreenIcon = fullscreen.active ? ArrowsPointingInIcon : ArrowsPointingOutIcon;
+
   return (
     <div
-      className="h-screen flex flex-col overflow-hidden bg-gray-950 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/fondo.jpeg')" }}
+      className={`flex flex-col overflow-hidden text-white ${
+        fullscreen.active ? "fixed inset-0 z-50" : "h-[calc(100dvh-4rem)]"
+      }`}
+      style={stageBackgroundStyle(bingoConfig?.bingo_appearance)}
     >
       <MessageDialog
-        onSaveCardboard={saveCardboard}
+        open={needsCardboardChoice}
+        onNewCardboard={createNewCardboard}
         getExistingCardboard={getExistingCardboard}
       />
-      <ShowLastBallot messageLastBallot={messageLastBallot} />
+      <Toast toast={toast} top={fullscreen.active ? "top-3" : "top-20"} />
+      <ClaimSpotlight claim={spotlight} onClose={closeSpotlight} isMe={spotlight?.isMe} />
 
-      {/* Global Alert */}
-      {showAlert && (
-        <Alert
-          color={alertData.color}
-          onClose={() => setShowAlert(false)}
-          className="fixed w-11/12 bottom-16 left-1/2 transform -translate-x-1/2 z-50 shadow-2xl"
-        >
-          {alertData.message}
-        </Alert>
-      )}
-
-      {/* Status bar */}
-      {messageLastBallot && (
-        <div className="bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 text-gray-200 text-center text-xs py-1.5 px-4 shrink-0 border-b border-indigo-500/30">
-          <span className="tracking-wide">{messageLastBallot}</span>
-        </div>
-      )}
-
-      {/* ====== DESKTOP LAYOUT (lg+) ====== */}
-      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden gap-3 p-3">
-        {/* Left column: Card + Buttons */}
-        <div className="w-[55%] flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto">
-            {bingoConfig && (
-              <PlayerBingoCard
-                bingoCard={bingoCard}
-                rows={rows}
-                cols={cols}
-                bingoAppearance={bingoConfig.bingo_appearance}
-                onMarkSquare={handleMarkSquare}
-                cardboardCode={cardboardCode}
-                desktop
-              />
-            )}
-          </div>
-          <ActionButtons />
-        </div>
-
-        {/* Right column: Video + History + Chat */}
-        <div className="w-[45%] flex flex-col gap-3 min-h-0">
-          {/* Video */}
-          <div className="shrink-0">
-            <DesktopVideo />
+      <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-rows-[minmax(0,1fr)] gap-4 px-2 pt-2 sm:px-4 sm:pt-3 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-4">
+        {/* Columna principal: balota actual + cartón (ocupa todo el alto disponible) */}
+        <div className="flex min-h-0 min-w-0 flex-col gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center justify-between gap-3 px-1">
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold leading-tight sm:text-xl">{bingoConfig?.name || "Bingo"}</h1>
+              {userNickname && <p className="truncate text-xs text-white/60 sm:text-sm">Jugando como {userNickname}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={fullscreen.toggle}
+              title={fullscreen.active ? "Salir de pantalla completa" : "Pantalla completa"}
+              aria-label={fullscreen.active ? "Salir de pantalla completa" : "Pantalla completa"}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-white/10 p-2 text-sm font-semibold ring-1 ring-white/10 hover:bg-white/20 sm:px-3"
+            >
+              <FullscreenIcon className="h-5 w-5" />
+              <span className="hidden sm:inline">{fullscreen.active ? "Salir" : "Pantalla completa"}</span>
+            </button>
           </div>
 
-          {/* Ballot History */}
-          <div className="shrink-0 max-h-[35%] overflow-y-auto">
-            {bingoConfig && (
-              <BallotHistoryTable
-                bingoConfig={bingoConfig}
-                ballotsHistory={ballotsHistory}
-              />
-            )}
-          </div>
-
-          {/* Chat fills remaining space */}
-          <div className="flex-1 min-h-0">
-            <ChatPanel
-              visible={true}
-              onToggle={() => {}}
-              userUid={user?.uid}
-              chat={chat}
-              logs={logs}
-              message={message}
-              setMessage={setMessage}
-              sendChat={sendChat}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* ====== MOBILE LAYOUT (<lg) ====== */}
-      <div className="flex lg:hidden flex-col flex-1 overflow-y-auto">
-        {/* Video — compact at the top */}
-        <div className="shrink-0 px-2 pt-2">
-          <div
-            className="relative w-full rounded-xl overflow-hidden border border-white/10"
-            style={{ aspectRatio: "16/9" }}
-          >
-            <img
-              src="/ESCENARIO.png"
-              alt="Video Placeholder"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
-
-        {/* Bingo Card */}
-        <div className="px-2 pt-3">
-          {bingoConfig && (
-            <PlayerBingoCard
-              bingoCard={bingoCard}
-              rows={rows}
-              cols={cols}
-              bingoAppearance={bingoConfig.bingo_appearance}
-              onMarkSquare={handleMarkSquare}
-              cardboardCode={cardboardCode}
-            />
-          )}
-        </div>
-
-        {/* Action buttons */}
-        <div className="px-2">
-          <ActionButtons mobile />
-        </div>
-
-        {/* Ballot History — collapsible */}
-        <div className="px-2 pb-20">
-          {bingoConfig && (
-            <BallotHistoryTable
-              bingoConfig={bingoConfig}
-              ballotsHistory={ballotsHistory}
-              defaultOpen={false}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Mobile chat — floating button + slide-up panel */}
-      <div className="lg:hidden">
-        {showChat ? (
-          <div className="fixed inset-x-0 bottom-0 z-20 h-[45vh] shadow-2xl">
-            <ChatPanel
-              visible={true}
-              onToggle={() => setShowChat(false)}
-              userUid={user?.uid}
-              chat={chat}
-              logs={logs}
-              message={message}
-              setMessage={setMessage}
-              sendChat={sendChat}
-            />
-          </div>
-        ) : (
-          <ChatPanel
-            visible={false}
-            onToggle={() => setShowChat(true)}
-            userUid={user?.uid}
-            chat={chat}
-            logs={logs}
-            message={message}
-            setMessage={setMessage}
-            sendChat={sendChat}
+          <NowPlaying
+            current={current}
+            previous={previous}
+            drawnCount={ballotsHistory.length}
+            total={total}
+            figure={figure}
+            compact={isMobile}
           />
-        )}
+
+          <div ref={cardAreaRef} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+            {bingoConfig && (
+              <div ref={cardRef} style={{ width: cardWidth ?? "100%" }}>
+                <PlayerBingoCard
+                  bingoCard={bingoCard}
+                  rows={rows}
+                  cols={cols}
+                  bingoAppearance={bingoConfig.bingo_appearance}
+                  onMarkSquare={handleMarkSquare}
+                  cardboardCode={cardboardCode}
+                  fluid
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="hidden shrink-0 lg:block">{cardActions}</div>
+        </div>
+
+        {/* Columna lateral (escritorio): cantar, balotas que salieron, actividad */}
+        <aside className="hidden min-h-0 flex-col gap-4 overflow-y-auto pr-1 lg:flex">
+          <div className="shrink-0">
+            {bingoButton}
+            <p className="mt-2 text-center text-xs text-white/50">{hint}</p>
+          </div>
+          <Panel title={`Han salido · ${ballotsHistory.length}`}>
+            <DrawnBallots ballots={drawnBallots} />
+          </Panel>
+          <Panel title="Actividad">
+            <ActivityFeed logs={logs} />
+          </Panel>
+        </aside>
       </div>
+
+      {/* Celulares: barra inferior con cantar y el resto en un panel */}
+      <div className="flex shrink-0 items-stretch gap-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          aria-label="Balotas y opciones"
+          className="relative flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/10 text-white ring-1 ring-white/10"
+        >
+          <Squares2X2Icon className="h-5 w-5" />
+          <span className="text-[10px] font-semibold">Balotas</span>
+          {gameStarted && (
+            <span className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-amber-400 px-1 text-xs font-bold text-[#451a03]">
+              {ballotsHistory.length}
+            </span>
+          )}
+        </button>
+        <div className="flex-1">{bingoButton}</div>
+      </div>
+
+      <Sheet open={sheetOpen && isMobile} onClose={() => setSheetOpen(false)} title={`Han salido · ${ballotsHistory.length}`}>
+        <DrawnBallots ballots={drawnBallots} />
+        <p className="mt-4 text-center text-xs text-white/50">{hint}</p>
+        <div className="mt-4">{cardActions}</div>
+        <h3 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-white/50">Actividad</h3>
+        <ActivityFeed logs={logs} />
+      </Sheet>
     </div>
   );
 };

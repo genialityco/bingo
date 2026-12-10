@@ -27,6 +27,7 @@ export const BingoAddValue = () => {
       alert(
         "Información incompleta, porfavor llevar nombre de empresa y datos de la empresa"
       );
+      return;
     }
     try {
       var data = {
@@ -81,7 +82,7 @@ export const BingoAddValue = () => {
               <Input
                 label="Empresa"
                 value={nombreEmpresa}
-                onChange={(e) => setNombreEmpresa(e.target.value)} 
+                onChange={(e) => setNombreEmpresa(e.target.value.slice(0, 80))}
               />
             </div>
             <div className="w-full">

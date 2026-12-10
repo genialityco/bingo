@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Real-time online bingo app (code comments, UI text and API messages are mostly in Spanish). Two independent npm projects with no shared root package:
 
 - `backend/` — Express + Mongoose + Socket.IO API (Node, ES modules transpiled at runtime by `@babel/register`).
-- `frontend/` — React 18 + Vite SPA (Tailwind + `@material-tailwind/react`, react-three-fiber for the 3D ballot machine, Firebase client SDK for auth/storage).
+- `frontend/` — React 18 + Vite SPA (Tailwind + `@material-tailwind/react`, react-three-fiber for the 3D ballot machine, Firebase client SDK for auth/storage). `tailwind.config.js` is wrapped in `withMT`, which replaces the color palette: `slate`, `emerald`, `rose`, `zinc` and similar classes are not generated. Use `gray`, `green`, `red`, etc., or arbitrary hex values.
 
 There are no tests in either project.
 
@@ -28,12 +28,19 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
 - Backend loads `.env` and then `.env.${NODE_ENV}` (see `src/config/db.js`, `src/app.js`). The Mongo connection reads **`DB_URI`**, even though `.env.production.example` and `app.yaml` mention `MONGODB_URI`.
 - Firebase Admin (`src/config/firebase/admin.js`) is built from individual `FIREBASE_*` env vars (`FIREBASE_PRIVATE_KEY` must be set or startup throws).
 - MongoDB must be a replica set (e.g. Atlas): `db.js` opens a change stream on the `bingos` collection.
-- Frontend env: see `frontend/.env.local.example` (`VITE_APP_URL_DEPLOYMENT`, `VITE_SOCKET_SERVER_URL`, `VITE_FIREBASE_*`). Note `services/index.js` checks `import.meta.env.NODE_ENV`, which Vite never defines, so the API base URL is always `VITE_APP_URL_DEPLOYMENT`.
+- Frontend env: see `frontend/.env.local.example` (`VITE_APP_URL_DEPLOYMENT` is the API base URL, `VITE_SOCKET_SERVER_URL`, `VITE_FIREBASE_*`).
+- Firebase Auth must have the **Anonymous** (players) and **Email/Password** (organizers) providers enabled.
 
 ## Architecture
 
+### Roles and auth
+- **Player**: Firebase anonymous session with a display name (no signup). **Organizer**: email/password account; also the host of their own bingos. An anonymous player who registers is linked (`linkWithCredential`), keeping the same uid and cardboards.
+- The frontend axios instances (`services/index.js`) attach `Authorization: Bearer <Firebase ID token>`; the backend verifies it in `src/middleware/auth.js` (`optionalAuth`, `requireAuth`, `requireOrganizer`, `requireOwner(Model)`, `stripProtectedFields`).
+- Ownership: `Bingo`, `BingoTemplate` and `BingoFigures` have `creator_id` (Firebase uid, string). Organizers only list/edit/host/delete their own. Templates are own + public catalog (`is_public: true`); figures without `creator_id` are the catalog. The API never accepts `creator_id`/`is_public`/codes from clients — the catalog and ownership migrations are managed with `backend/scripts/owner-tools.js` (`assign <email>`, `publish|unpublish <templateId>`, `catalog`).
+- Public endpoints: `GET /bingos/:id`, `GET /bingos/search?field=bingo_code` (only that field), `GET /figure`, and `POST /bingos/:id/addBingoValue` (public contribution form; validated and capped in the controller). Cardboards: players only modify their own; the bingo owner can read them; `POST /cardboard/claim` recovers a cardboard by its code. Room and cardboard codes are generated server-side (`utils/codes.js`).
+
 ### Backend: routes → controllers → services → models
-- Each resource (`bingo`, `bingoTemplate`, `bingoFigure`, `bingoCardboard`, `firebase`) has a file in each of `routes/`, `controllers/`, `services/`, `models/`. Routers are mounted at root in `app.js` and define full paths themselves (`/bingos`, `/bingoTemplate`, `/figure`, `/cardboard`, `/firebaseusers`).
+- Each resource (`bingo`, `bingoTemplate`, `bingoFigure`, `bingoCardboard`) has a file in each of `routes/`, `controllers/`, `services/`, `models/`. Routers are mounted at root in `app.js` and define full paths themselves (`/bingos`, `/bingoTemplate`, `/figure`, `/cardboard`); permissions are declared per route.
 - Controllers are class singletons that call services and reply with `utils/sendResponse.js` → `{ status, data, message }`. Frontend services read `response.data.data`.
 - Model relations: `Bingo` → `BingoFigures` (current figure to win), `BingoCardboard` → `BingoTemplate` → `BingoFigure`. A bingo's `history_of_ballots` stores ballot `_id`s of entries in its embedded ballot/value list.
 
@@ -43,18 +50,22 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
 - The change stream in `config/db.js` projects only `history_of_ballots`/`bingo_figure`, invalidates `utils/bingoCache.js`, and emits `bingoState`; the realtime layer coalesces it (150ms) and sends `ballotsUpdate` to the room. Players apply it directly; they only refetch the bingo when `figureChanged` is true. Because every instance watches the change stream, ballot updates work across multiple backend instances without a Redis adapter (`sangBingo` and join announcements are still per-instance).
 - `bingo.service` reads (`getBingoById`, `findBingoByField('bingo_code')`, `getBingoState`) are cached, `.lean()` and shared — don't mutate returned objects.
 - `POST /bingos/sangBingo` responds 202 immediately (429 if that cardboard is already being validated), validates that every index of `bingo_figure.index_to_validate` is `"Disabled"` or drawn (no figure → no winner), and emits the result to the room after a deliberate 10s delay.
-- `announcePlayer` join messages are batched per room every 3s into one `userConnected`. The frontend emits `chat message`, which the backend does not relay (chat is not functional).
+- `announcePlayer` join messages are batched per room every 3s into one `userConnected`. There is no chat.
 - Player cardboard marks are saved debounced (800ms) from `PlayerBingoPage`; the bingo claim uses client-side marks, not the DB copy.
 
 ### Frontend
-- Routes are declared in `src/routes/routesConfig.js`; each page lives in `src/pages/<name>View/` with its own `components/`:
-  - `customizeBingoView` — admin creates/edits a bingo (dimensions, figures, appearance, cardboard assignment); shared state in `context/NewBingoContext.jsx`.
-  - `bingoControlPanelView` (`/play-bingo/:bingoId`) — host draws ballots, watches `sangBingo` claims.
-  - `bingoAddValueView` (`/bingo/:bingoId/addValue`) — near-copy of the control panel's components (only `BingoRequestTable` and `SelectFigure` differ); changes to shared UI often need to be made in both.
-  - `playerBingoView` (`/bingo-game/:bingoCode/:bingoId`) — player card, ballot history, socket listeners.
-  - `lotteryMachineView` / `lottoMachineView` — 3D ballot machine (react-three-fiber, models under `public/models3d/`).
-- API access goes through `src/services/*` (axios instances from `services/index.js`); service functions take `showLoading`/`hideLoading` callbacks from `LoadingContext`.
-- Auth: `AuthContext` uses Firebase Auth; users without an account/name get `DialogForName`. Images are uploaded to Firebase Storage (`utils/validationImageExternalUrl.js`, `utils/imageUploadHelpers.js`).
+- Routes are declared in `src/App.jsx` (old URLs like `/bingo-game/...`, `/play-bingo/...`, `/customize-bingo?...`, `/list-bingos` redirect to the new ones). Pages live in `src/pages/<name>View/`:
+  - `/` `HomePage` — two paths: "Jugar un bingo" (room code) and "Crear un bingo".
+  - `/jugar` `joinView/JoinGame` (code + name → anonymous session) and `/jugar/:bingoCode` `playerBingoView` (`PlayerBingoPage`: current ball + figure, card, ¡Bingo! button that lights up when the marked and drawn cells complete the figure, drawn ballots, activity; sounds in `useGameSounds`). The page fits the viewport: `useFitWidth` (`components/useCardLayout.js`) sizes the card so it is always fully visible, and card text is sized in `cqw` so it scales with the card. Phones get a bottom bar (Balotas sheet + ¡Bingo!); `useFullscreen` hides the app header even where the Fullscreen API is missing (iPhone). A player without a cardboard in the room chooses a new one or recovers theirs by code; "Cambiar cartón" is only offered before the first ballot.
+  - `/organizador/registro|ingresar` `authView/OrganizerAuth`; everything else under `/organizador` is wrapped in `components/RequireOrganizer`:
+    - `/organizador` `organizerView/OrganizerDashboard` — "Mis bingos" + templates (mine / catalog), create bingo from blank or template.
+    - `/organizador/bingos/:id/editar`, `/organizador/plantillas/:id/editar`, `/organizador/plantillas/nueva` — `customizeBingoView/CustomizeBingo` (prop `isTemplate`); editor state is global in `context/NewBingoContext.jsx` (`resetBingo()` for new templates).
+    - `/organizador/bingos/:id/jugar` — `bingoControlPanelView`: presentation screen meant to be shared on a video call (no app header: see `NO_HEADER` in `components/Layout.jsx`; dark, fullscreen toggle). `DrawStage` (animated draw, Space/Enter shortcut), `BallotBoard` (all ballots, drawn ones lit), `Claims` (`sangBingo` list plus a full-screen announcement). `Ball`, `ballUtils` (colors, text fitting, `CLAIM`) and `Claims` live in `components/Bingo/` and are shared with the player view. Claims are kept in `localStorage` under `bingoClaims:<bingoId>`. The background (also used by the player view) comes from `bingo_appearance.stage_background`/`stage_overlay` (configured in the editor’s Apariencia step; see `utils/stageBackground.js`).
+  - `/bingo/:bingoId/addValue` `bingoAddValueView` — **public** form where third parties (e.g. companies at an event) contribute a value to a bingo.
+  - `/balotera` `lotteryMachineView` — 3D ballot machine demo (react-three-fiber, models under `public/models3d/`).
+- Card look: `bingo_appearance` holds the images (banner/background/footer/marker, `free_cell_image`/`free_cell_text`) plus `grid_style` (fonts, number colors/effects, cells, B-I-N-G-O header row; schema in `backend/src/models/gridStyle.js`). `utils/cardTheme.js` holds the presets (Clásico, Grunge, Neón, Callejero, Retro) and resolves missing fields to "Clásico", so older bingos look the same. `PlayerBingoCard` is the only card renderer (the host's `components/BingoCard.jsx` wraps it).
+- API access goes through `src/services/*`; service functions take `showLoading`/`hideLoading` callbacks from `LoadingContext`.
+- `AuthContext` exposes `user`, `userName`, `isOrganizer`, `playAs(name)`, `registerOrganizer`, `loginOrganizer`, `resetPassword`, `handleLogout`; Firebase errors are translated with `utils/authErrors.js`. Images are uploaded to Firebase Storage (`utils/validationImageExternalUrl.js`, `utils/imageUploadHelpers.js`).
 
 ## Deployment
 - Frontend: Netlify (`netlify.toml`, base `frontend`, SPA redirect); production env points to the DigitalOcean backend.
