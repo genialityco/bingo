@@ -1,3 +1,61 @@
+import { useEffect } from "react";
+import {
+  resolveGridStyle,
+  ensureCardFont,
+  fontStyle,
+  numberColor,
+  textEffectStyle,
+  gridContainerStyle,
+  cellStyle,
+  headerLetters,
+  withOpacity,
+} from "../../../utils/cardTheme";
+
+const GRID_COLS = {
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+};
+
+// Contenido de una celda libre: imagen/texto de la apariencia, o el comportamiento
+// anterior (marca + imagen propia de la celda) si no se configuró ninguno.
+const FreeCell = ({ cell, appearance, gs, cq }) => {
+  if (appearance?.free_cell_image) {
+    return (
+      <img
+        src={appearance.free_cell_image}
+        alt="Casilla libre"
+        className="h-full w-full object-contain p-1"
+      />
+    );
+  }
+  if (appearance?.free_cell_text) {
+    return (
+      <span
+        className="select-none px-0.5 text-center uppercase leading-tight"
+        style={{ ...fontStyle(gs), color: gs.marked_color, fontSize: cq(0.13) }}
+      >
+        {appearance.free_cell_text}
+      </span>
+    );
+  }
+  return (
+    <>
+      {appearance?.dial_image && (
+        <img
+          src={appearance.dial_image}
+          alt="Casilla libre"
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ borderRadius: "inherit" }}
+        />
+      )}
+      {cell.default_image && (
+        <img src={cell.default_image} alt="Casilla libre" className="relative h-3/4 w-3/4 object-contain" />
+      )}
+    </>
+  );
+};
+
 export const PlayerBingoCard = ({
   bingoCard,
   rows,
@@ -6,7 +64,14 @@ export const PlayerBingoCard = ({
   onMarkSquare,
   cardboardCode,
   desktop = false,
+  fluid = false,
 }) => {
+  const gs = resolveGridStyle(bingoAppearance?.grid_style);
+
+  useEffect(() => {
+    ensureCardFont(gs.font);
+  }, [gs.font]);
+
   if (!bingoCard) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -16,15 +81,18 @@ export const PlayerBingoCard = ({
   }
 
   const dimension = Number.isInteger(cols) && cols > 0 ? cols : 5;
-
-  const gridColsClass = {
-    3: "grid-cols-3",
-    4: "grid-cols-4",
-    5: "grid-cols-5",
-  }[dimension] || "grid-cols-5";
+  const gridColsClass = GRID_COLS[dimension] || "grid-cols-5";
+  const baseCell = cellStyle(gs);
+  const font = fontStyle(gs);
+  // Los textos se miden en cqw (ancho del cartón): se ve igual a cualquier tamaño.
+  const cq = (k) => `${((100 / dimension) * k).toFixed(2)}cqw`;
 
   return (
-    <div className={`w-full mx-auto ${desktop ? "max-w-lg" : "max-w-md"}`}>
+    // fluid: ocupa el ancho que le dé el contenedor (la vista del jugador lo ajusta a la pantalla).
+    <div
+      className={`mx-auto w-full ${fluid ? "" : desktop ? "max-w-lg" : "max-w-md"}`}
+      style={{ containerType: "inline-size" }}
+    >
       <div
         className="rounded-xl overflow-hidden shadow-2xl border border-white/10"
         style={{
@@ -58,83 +126,91 @@ export const PlayerBingoCard = ({
         )}
 
         {/* Bingo Grid */}
-        <div className={`grid ${gridColsClass} gap-1.5 p-3 md:p-4`}>
-          {bingoCard.map((cell, index) => (
-            <div
-              key={index}
-              className={`
-                aspect-square cursor-pointer flex justify-center items-center
-                rounded-md relative border
-                ${cell.value === "Disabled"
-                  ? "pointer-events-none border-transparent"
-                  : cell.isMarked
-                    ? "border-indigo-400/50 shadow-md shadow-indigo-500/20"
-                    : "border-white/20 hover:border-white/40 hover:shadow-md active:scale-95"
-                }
-                transition-all duration-150
-              `}
-              style={{
-                backgroundColor: cell.isMarked && cell.value !== "Disabled"
-                  ? "rgba(165, 180, 252, 0.25)"
-                  : "rgba(255, 255, 255, 0.85)",
-              }}
-              onClick={() => onMarkSquare(cell, index)}
-            >
-              {/* Disabled cell: show dial_image without opacity */}
-              {cell.value === "Disabled" && bingoAppearance?.dial_image && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-md">
-                  <img
-                    src={bingoAppearance.dial_image}
-                    alt="Blocked"
-                    className="w-full h-full object-cover rounded-md"
-                  />
-                </div>
-              )}
+        <div className="p-3 md:p-4">
+          <div className={`grid ${gridColsClass}`} style={gridContainerStyle(gs)}>
+            {/* Fila de letras (B-I-N-G-O), alineada con las columnas */}
+            {gs.header_enabled &&
+              headerLetters(gs, dimension).map((letter, i) => {
+                const bg = gs.header_colors[i % gs.header_colors.length];
+                return (
+                  <div
+                    key={`h${i}`}
+                    className="flex items-center justify-center py-1 select-none"
+                    style={{
+                      ...baseCell,
+                      backgroundColor: bg,
+                      ...font,
+                      fontSize: cq(0.4),
+                      color: gs.header_text_color,
+                      ...textEffectStyle(gs, gs.header_text_color),
+                    }}
+                  >
+                    {letter}
+                  </div>
+                );
+              })}
 
-              {/* Cell Content */}
-              {cell.default_image ? (
-                <img
-                  src={cell.default_image}
-                  alt="Free"
-                  className="w-3/4 h-3/4 object-contain"
-                />
-              ) : cell.type === "image" ? (
-                <img
-                  src={cell.value}
-                  alt="Carton"
-                  className="w-full h-full object-cover rounded-md"
-                />
-              ) : cell.value && cell.value !== "Disabled" ? (
-                <span
-                  className="text-lg md:text-2xl lg:text-3xl font-bold text-gray-800 select-none"
-                  style={{
-                    fontSize: cell.value.length > 3 ? "clamp(10px, 3vw, 14px)" : undefined,
-                  }}
+            {bingoCard.map((cell, index) => {
+              const isFree = cell.value === "Disabled";
+              const color = numberColor(gs, index, dimension);
+              return (
+                <div
+                  key={index}
+                  className={`
+                    aspect-square flex justify-center items-center relative overflow-hidden
+                    ${isFree ? "pointer-events-none" : "cursor-pointer hover:brightness-95 active:scale-95"}
+                    transition-all duration-150
+                  `}
+                  style={baseCell}
+                  onClick={() => onMarkSquare(cell, index)}
                 >
-                  {cell.value}
-                </span>
-              ) : null}
-
-              {/* Mark Overlay */}
-              {cell.isMarked && cell.value !== "Disabled" && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-md animate-mark-in">
-                  {bingoAppearance?.dial_image ? (
+                  {isFree ? (
+                    <FreeCell cell={cell} appearance={bingoAppearance} gs={gs} cq={cq} />
+                  ) : cell.type === "image" ? (
                     <img
-                      src={bingoAppearance.dial_image}
-                      alt="Marked"
-                      className="w-full h-full object-cover rounded-md opacity-70"
+                      src={cell.value}
+                      alt="Carton"
+                      className="w-full h-full object-cover"
                     />
-                  ) : (
-                    <div className="w-full h-full bg-indigo-500/25 flex items-center justify-center rounded-md">
-                      <span className="text-indigo-600 text-3xl md:text-4xl font-bold select-none drop-shadow-sm">
-                        X
-                      </span>
+                  ) : cell.value ? (
+                    <span
+                      className="select-none leading-none"
+                      style={{
+                        ...font,
+                        color,
+                        ...textEffectStyle(gs, color),
+                        fontSize: cell.value.length > 3 ? cq(0.15) : cq(0.38),
+                      }}
+                    >
+                      {cell.value}
+                    </span>
+                  ) : null}
+
+                  {/* Mark Overlay */}
+                  {cell.isMarked && !isFree && (
+                    <div className="absolute inset-0 flex items-center justify-center animate-mark-in">
+                      {bingoAppearance?.dial_image ? (
+                        <img
+                          src={bingoAppearance.dial_image}
+                          alt="Marked"
+                          className="w-full h-full object-cover opacity-70"
+                        />
+                      ) : (
+                        // Marcador translúcido: el número se sigue leyendo debajo.
+                        <div
+                          className="h-[82%] w-[82%] rounded-full"
+                          style={{
+                            backgroundColor: withOpacity(gs.marked_color, 0.45),
+                            boxShadow: `inset 0 0 0 ${cq(0.04)} ${withOpacity(gs.marked_color, 0.85)}`,
+                          }}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            })}
+          </div>
         </div>
 
         {/* Footer */}

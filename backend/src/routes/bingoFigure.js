@@ -1,21 +1,21 @@
 import express from "express";
 import BingoFigureController from "../controllers/bingoFigureController";
+import BingoFigure from "../models/bingoFigure";
+import {
+  optionalAuth,
+  requireOrganizer,
+  requireOwner,
+  stripProtectedFields,
+} from "../middleware/auth";
 
 const router = express.Router();
+const owner = [requireOrganizer, requireOwner(BingoFigure)];
 
-// Ruta para crear un nuevo template
-router.post("/figure", BingoFigureController.createTemplate);
-
-// Ruta para obtener un template específico por su ID
+// Figuras: catálogo (sin dueño) + las que cree cada organizador.
+router.post("/figure", requireOrganizer, stripProtectedFields(), BingoFigureController.createTemplate);
+router.get("/figure", optionalAuth, BingoFigureController.getAllTemplates);
 router.get("/figure/:id", BingoFigureController.getTemplate);
-
-// Ruta para obtener todos los templates
-router.get("/figure", BingoFigureController.getAllTemplates);
-
-// Ruta para actualizar un template existente por su ID
-router.put("/figure/:id", BingoFigureController.updateTemplate);
-
-// Ruta para eliminar un template por su ID
-router.delete("/figure/:id", BingoFigureController.deleteTemplate);
+router.put("/figure/:id", ...owner, stripProtectedFields(), BingoFigureController.updateTemplate);
+router.delete("/figure/:id", ...owner, BingoFigureController.deleteTemplate);
 
 export default router;

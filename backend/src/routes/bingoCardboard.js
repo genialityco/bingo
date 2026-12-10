@@ -1,24 +1,22 @@
 import express from "express";
-import BingoCardoardController from "../controllers/bingoCardboardController.js";
+import BingoCardoardController from "../controllers/bingoCardboardController";
+import { requireAuth, stripProtectedFields } from "../middleware/auth";
 
 const router = express.Router();
 
-// Ruta para crear un nuevo cartón
-router.post("/cardboard", BingoCardoardController.createCardboard);
-
-// Ruta para obtener un cartón por cualquier campo
-router.get("/cardboard/search", BingoCardoardController.findCardboardByField);
-
-// Ruta para obtener un cartón específico por su ID
-router.get("/cardboard/:id", BingoCardoardController.getCardboard);
-
-// Ruta para obtener todos los cartones
-router.get("/cardboard", BingoCardoardController.getAllCardboards);
-
-// Ruta para actualizar un cartón existente por su ID
-router.put("/cardboard/:id", BingoCardoardController.updateCardboard);
-
-// Ruta para eliminar un cartón por su ID
-router.delete("/cardboard/:id", BingoCardoardController.deleteCardboard);
+// Cartones: cada jugador (sesión anónima incluida) solo toca el suyo.
+// El dueño de la sala puede consultarlos para verificar ganadores.
+router.post("/cardboard", requireAuth, stripProtectedFields("userId", "cardboard_code"), BingoCardoardController.createCardboard);
+router.get("/cardboard/search", requireAuth, BingoCardoardController.findCardboardByField);
+// Recuperar un cartón en otro dispositivo con su código: pasa a ser del usuario actual.
+router.post("/cardboard/claim", requireAuth, BingoCardoardController.claimCardboard);
+router.get("/cardboard/:id", requireAuth, BingoCardoardController.getCardboard);
+router.put(
+  "/cardboard/:id",
+  requireAuth,
+  stripProtectedFields("userId", "bingoId", "cardboard_code"),
+  BingoCardoardController.updateCardboard
+);
+router.delete("/cardboard/:id", requireAuth, BingoCardoardController.deleteCardboard);
 
 export default router;

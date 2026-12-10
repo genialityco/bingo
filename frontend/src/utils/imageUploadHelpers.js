@@ -11,9 +11,8 @@ import {
  */
 export const handleAppearanceImageUploads = async (bingoAppearance) => {
   const appearancePromises = Object.entries(bingoAppearance)
-    .slice(1)
     .map(async ([clave, valor]) => {
-      if (valor && valor.trim() !== "") {
+      if (typeof valor === "string" && valor.trim() !== "") {
         // Asegurarse de que el valor no es nulo y no está vacío
         if (isBase64Url(valor)) {
           try {

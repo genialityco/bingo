@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { gridStyleSchema } from "./gridStyle";
 
 const { Schema, Types } = mongoose;
 
@@ -17,6 +18,14 @@ const bingoAppearanceSchema = new Schema({
       "https://firebasestorage.googleapis.com/v0/b/eviusauth.appspot.com/o/template%2FbingoFooter.png?alt=media&token=08c9bac6-563d-419a-b207-d2dd2846ba1d",
   },
   dial_image: { type: String, default: null },
+  // Imagen o texto de las celdas libres (tienen prioridad sobre positions_disabled[].default_image).
+  free_cell_image: { type: String, default: null },
+  free_cell_text: { type: String, default: null, maxlength: 40 },
+  grid_style: { type: gridStyleSchema, default: undefined },
+  // Pantalla del anfitrión (la que se comparte en la llamada): imagen de fondo
+  // y cuánto se oscurece (0-0.9) para que se lea el contenido encima.
+  stage_background: { type: String, default: null },
+  stage_overlay: { type: Number, min: 0, max: 0.9, default: null },
 });
 
 const bingoValueSchema = new Schema({
@@ -56,11 +65,13 @@ const bingoTemplateSchema = new Schema({
   },
   capacity: {
     type: Number,
-    required: true,
+    default: 100,
   },
+  // Las plantillas no tienen código: se genera al crear una sala desde ellas.
+  // (Antes era obligatorio y hacía fallar "Guardar como plantilla" y "Crear plantilla".)
   bingo_code: {
     type: String,
-    required: true,
+    required: false,
   },
 
   // Tiempos
@@ -91,7 +102,8 @@ const bingoTemplateSchema = new Schema({
   ],
 
   // Configuraciones adicionales
-  creator_id: { type: Schema.Types.ObjectId, required: false },
+  // uid de Firebase del organizador dueño. Sin dueño = catálogo (solo plantillas y figuras).
+  creator_id: { type: String, default: null },
   bingo_appearance: {
     type: bingoAppearanceSchema,
     default: () => ({}),
@@ -105,15 +117,20 @@ const bingoTemplateSchema = new Schema({
     type: Boolean,
     default: false,
   },
+  // true = forma parte del catálogo que ven todos los organizadores.
+  // Solo se activa con `scripts/owner-tools.js`; la API siempre la guarda en false.
   is_public: {
     type: Boolean,
-    default: true,
+    default: false,
   },
 
   // Metadatos
   updated_at: { type: Date, default: Date.now },
   created_at: { type: Date, default: Date.now },
 });
+
+bingoTemplateSchema.index({ creator_id: 1 });
+bingoTemplateSchema.index({ is_public: 1 });
 
 const BingoTemplate = mongoose.model("BingoTemplate", bingoTemplateSchema);
 

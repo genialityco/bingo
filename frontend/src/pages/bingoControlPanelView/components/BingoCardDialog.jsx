@@ -63,7 +63,7 @@ export const BingoCardDialog = ({ isOpen, onClose, cardboardCode }) => {
           bingoCard={cardboardDetails.game_card_values}
           rows={Math.sqrt(cardboardDetails.game_card_values.length)}
           bingoAppearance={bingoAppearance}
-          markedSquares={cardboardDetails.game_marked_squares}
+          cardboardCode={cardboardDetails.cardboard_code}
           onMarkSquare={() => {}}
         />
       </DialogBody>
