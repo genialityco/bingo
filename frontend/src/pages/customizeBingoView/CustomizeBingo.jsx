@@ -1,252 +1,263 @@
-import { Alert } from "@material-tailwind/react";
-import DimensionsBingoCard from "./components/DimensionsBingoCard/DimensionsBingoCard";
-import AppearanceCard from "./components/AppearanceBingo/AppearanceCard";
-import CardAssigment from "./components/CardAssigment/CardAssigment";
-import FiguresBingo from "./components/FiguresBingo/FiguresBingo";
+import { useContext, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  Squares2X2Icon,
+  HashtagIcon,
+  PaintBrushIcon,
+  TrophyIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/24/outline";
 
-// Importaciones de servicios
 import bingoServices from "../../services/bingoService";
 import bingoTemplateServices from "../../services/bingoTemplateService";
-
-// Contextos
 import { NewBingoContext } from "./context/NewBingoContext";
 import { useLoading } from "../../context/LoadingContext";
-
-import { useState, useContext, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { CustomBingoViewHeader } from "./components/CustomBingoViewHeader";
-import { CustomBingoTabs } from "./components/CustomBingoTabs";
 import {
   handleAppearanceImageUploads,
   handleBingoValuesImageUploads,
 } from "../../utils/imageUploadHelpers";
+import { playableCells } from "./editorUtils";
+
+import { CustomBingoViewHeader } from "./components/CustomBingoViewHeader";
+import CardSection from "./components/sections/CardSection";
+import ValuesSection from "./components/sections/ValuesSection";
+import AppearanceSection from "./components/sections/AppearanceSection";
+import FiguresBingo from "./components/FiguresBingo/FiguresBingo";
+
+// Campos que edita esta pantalla. No se envía nada más (por ejemplo el
+// historial de balotas o la figura), para no pisar el estado de una partida.
+const EDITABLE_FIELDS = ["name", "dimensions", "positions_disabled", "bingo_values", "bingo_appearance"];
+
+const pickEditable = (bingo) =>
+  structuredClone(Object.fromEntries(EDITABLE_FIELDS.map((k) => [k, bingo[k]])));
 
 // Editor de una sala (/organizador/bingos/:id/editar) o de una plantilla
 // (/organizador/plantillas/:id/editar, /organizador/plantillas/nueva).
-const BingoConfig = ({ isTemplate: isTemplateProp = false }) => {
-  const { bingo, updateBingo, resetBingo } = useContext(NewBingoContext);
+const CustomizeBingo = ({ isTemplate = false }) => {
+  const { bingo, loadBingo, resetBingo, dirty, markSaved } = useContext(NewBingoContext);
   const { showLoading, hideLoading } = useLoading();
-  const [modifiedBingoTemplate, setModifiedBingoTemplate] = useState(null);
-  const [saving, setSaving] = useState(false);
-
   const { bingoId } = useParams();
-  // Los componentes hijos esperan "true" o null (antes venía de la URL).
-  const isTemplate = isTemplateProp ? "true" : null;
-
-  const [showAlert, setShowAlert] = useState(false);
-  const [alertData, setAlertData] = useState({
-    color: "lightBlue",
-    message: "",
-  });
-
   const navigate = useNavigate();
+  const isNew = !bingoId;
+
+  const [section, setSection] = useState("carton");
+  const [loaded, setLoaded] = useState(isNew);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [toast, setToast] = useState(null);
+
+  const notify = (color, message) => {
+    setToast({ color, message });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   useEffect(() => {
-    const getTemplateByIdToEdit = async () => {
-      let response;
-      if (isTemplate === "true") {
-        response = await bingoTemplateServices.getTemplateById(bingoId);
-      } else {
-        response = await bingoServices.getBingoById(bingoId, showLoading, hideLoading );
+    resetBingo();
+    setSection("carton");
+    setLoadError("");
+    if (isNew) {
+      setLoaded(true);
+      return;
+    }
+    setLoaded(false);
+    (async () => {
+      try {
+        const data = isTemplate
+          ? await bingoTemplateServices.getTemplateById(bingoId)
+          : await bingoServices.getBingoById(bingoId, showLoading, hideLoading);
+        loadBingo(data);
+        setLoaded(true);
+      } catch {
+        setLoadError(`No pudimos cargar ${isTemplate ? "la plantilla" : "el bingo"}.`);
       }
-      updateBingo(response);
+    })();
+  }, [bingoId, isTemplate]);
+
+  // Aviso del navegador al cerrar o recargar con cambios sin guardar.
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
     };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
 
-    if (bingoId) {
-      getTemplateByIdToEdit();
-    } else {
-      // Plantilla nueva: no arrastrar los datos del último bingo editado.
-      resetBingo();
-      setModifiedBingoTemplate(null);
-    }
-  }, [bingoId]);
+  useEffect(() => {
+    if (nameError && bingo.name?.trim()) setNameError("");
+  }, [bingo.name]);
 
-  const sendBingoCreated = (customBingo) => {
-    setModifiedBingoTemplate(customBingo);
-  };
-
-  //envia la info de la apariencia del carton
-  const appearanceBingoCarton = (appearance) => {
-    const customAppearance = appearance;
-    setModifiedBingoTemplate({
-      ...modifiedBingoTemplate,
-      bingo_appearance: customAppearance,
-    });
-  };
-
-  //crea un template del bingo
-  const handleOnClickSendBingoCreated = async (e) => {
-    e.preventDefault();
-    if (!modifiedBingoTemplate) {
-      triggerAlert("red", "Configura el bingo antes de crear la plantilla.");
+  const handleSave = async () => {
+    if (!bingo.name?.trim()) {
+      setNameError("El nombre es obligatorio.");
+      setSection("carton");
       return;
     }
     setSaving(true);
     try {
-      // copia del objeto bingo para realizar cambios sin mutarlo directamente
-      let updatedBingo = { ...modifiedBingoTemplate };
+      const payload = pickEditable(bingo);
+      payload.name = payload.name.trim();
+      // Las imágenes nuevas (base64) se suben a Firebase y se reemplazan por su URL.
+      await handleAppearanceImageUploads(payload.bingo_appearance || {});
+      await handleBingoValuesImageUploads(payload.bingo_values || []);
 
-      // Promesas para cargar imágenes de apariencia
-      await handleAppearanceImageUploads(updatedBingo.bingo_appearance);
-
-      // Promesas para cargar imágenes de cartón y balota
-      await handleBingoValuesImageUploads(updatedBingo.bingo_values);
-
-      // (Antes llamaba a bingoTemplateServices.createBingo, que no existe.)
-      await bingoTemplateServices.createTemplate(modifiedBingoTemplate);
-      navigate("/organizador");
-    } catch (error) {
-      console.log("Error en el envio de la configuración del bingo", error);
-      triggerAlert(
-        "red",
-        "No se pudo crear la plantilla. Por favor, intenta nuevamente."
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const triggerAlert = (color, message) => {
-    setAlertData({ color, message });
-    setShowAlert(true);
-    setTimeout(() => {
-      setShowAlert(false);
-    }, 3000);
-  };
-
-  //actualizar bingo
-  const handleSendUpdateTemplateBingo = async (e) => {
-    e.preventDefault();
-    if (!modifiedBingoTemplate) {
-      triggerAlert("lightBlue", "No hay cambios para guardar.");
-      return;
-    }
-    setSaving(true);
-    try {
-      // copia del objeto bingo para realizar cambios sin mutarlo directamente
-      let updatedBingo = { ...modifiedBingoTemplate };
-
-      // Promesas para cargar imágenes de apariencia
-      await handleAppearanceImageUploads(updatedBingo.bingo_appearance);
-
-      // Promesas para cargar imágenes de cartón y balota
-      await handleBingoValuesImageUploads(updatedBingo.bingo_values);
-
-      let response;
-
-      if (isTemplate === "true") {
-        response = await bingoTemplateServices.updateTemplate(
-          modifiedBingoTemplate._id,
-          modifiedBingoTemplate,
-          showLoading,
-          hideLoading
-        );
+      if (isNew) {
+        await bingoTemplateServices.createTemplate(payload);
+        markSaved();
+        navigate("/organizador");
+        return;
+      }
+      if (isTemplate) {
+        await bingoTemplateServices.updateTemplate(bingoId, payload);
       } else {
-        response = await bingoServices.updateBingo(
-          modifiedBingoTemplate._id,
-          modifiedBingoTemplate,
-          showLoading,
-          hideLoading
-        );
+        await bingoServices.updateBingo(bingoId, payload, showLoading, hideLoading);
       }
-      const { status, message } = response;
-      if (status === "Success") {
-        let color = "green";
-        let message = "Actualizado correctamente";
-        triggerAlert(color, message);
-      }
+      // Quedarse con las URLs subidas para no volver a subir las imágenes.
+      loadBingo({ ...bingo, ...payload });
+      notify("green", "Cambios guardados");
     } catch (error) {
-      console.log("Error en el envio de la configuración del bingo", error);
-      let color = "red";
-      let message =
-        "Hubo un error al enviar la configuración del bingo. Por favor, intenta nuevamente.";
-      triggerAlert(color, message);
+      console.error("Error al guardar el bingo", error);
+      notify("red", "No se pudieron guardar los cambios. Intenta de nuevo.");
     } finally {
       setSaving(false);
     }
   };
 
-  const deleteBingo = async () => {
+  const handleDelete = async () => {
     try {
-      const { status } = await bingoServices.deleteBingo(bingoId, showLoading, hideLoading );
-
+      const { status } = isTemplate
+        ? await bingoTemplateServices.deleteTemplate(bingoId)
+        : await bingoServices.deleteBingo(bingoId, showLoading, hideLoading);
       if (status === "Success") {
-        let color = "red";
-        let message = "Eliminado correctamente";
-        triggerAlert(color, message);
-        setTimeout(() => {
-          navigate("/organizador");
-        }, 1000);
+        markSaved();
+        navigate("/organizador");
       }
     } catch (error) {
       console.error(error);
+      notify("red", "No se pudo eliminar. Intenta de nuevo.");
     }
   };
 
-  const deleteTemplate = async () => {
-    try {
-      const { status } = await bingoTemplateServices.deleteTemplate(bingoId);
+  const values = bingo.bingo_values?.length || 0;
+  const freeCells = bingo.positions_disabled?.length || 0;
+  const missingValues = values < playableCells(bingo);
+  const hasCustomLook = Object.entries(bingo.bingo_appearance || {}).some(
+    ([k, v]) => k !== "_id" && v
+  );
 
-      if (status === "Success") {
-        let color = "red";
-        let message = "Eliminado correctamente";
-        triggerAlert(color, message);
-        setTimeout(() => {
-          navigate("/organizador");
-        }, 1000);
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  //Taps de los componentes que renderiza este componente BingoConfig
-  const data = [
+  const sections = [
     {
-      label: "Configurar Bingo",
-      value: "configurar bingo",
-      desc: <DimensionsBingoCard sendBingoCreated={sendBingoCreated} />,
+      id: "carton",
+      label: "Cartón",
+      summary: `${bingo.dimensions || "5x5"}${freeCells ? ` · ${freeCells} libre${freeCells > 1 ? "s" : ""}` : ""}`,
+      icon: Squares2X2Icon,
+      warn: !!nameError,
     },
     {
+      id: "valores",
+      label: "Valores y balotas",
+      summary: `${values} ${values === 1 ? "valor" : "valores"}`,
+      icon: HashtagIcon,
+      warn: missingValues,
+    },
+    {
+      id: "apariencia",
+      label: "Apariencia",
+      summary: hasCustomLook ? "Personalizada" : "Por defecto",
+      icon: PaintBrushIcon,
+    },
+    {
+      id: "figuras",
       label: "Figuras",
-      value: "figuras",
-      desc: <FiguresBingo />,
-    },
-    {
-      label: "Apariencia del cartón",
-      value: "apariencia del cartón",
-      desc: <AppearanceCard appearanceBingoCarton={appearanceBingoCarton} />,
-    },
-    {
-      label: "Asignación de cartones",
-      value: "asignación de cartones",
-      desc: <CardAssigment />,
+      summary: "Para ganar",
+      icon: TrophyIcon,
     },
   ];
 
   return (
-    <div className="my-5 flex flex-col justify-center items-center">
-      {showAlert && (
-        <Alert
-          color={alertData.color}
-          onClose={() => setShowAlert(false)}
-          className="fixed w-11/12 bottom-5 left-1/2 transform -translate-x-1/2 z-50 shadow"
-        >
-          {alertData.message}
-        </Alert>
-      )}
+    <div className="min-h-[calc(100vh-4rem)] bg-gray-50">
       <CustomBingoViewHeader
-        name={modifiedBingoTemplate?.name || bingo?.name}
-        isTemplate={!!isTemplateProp}
-        isNew={!bingoId}
+        name={bingo.name}
+        isTemplate={isTemplate}
+        isNew={isNew}
         bingoId={bingoId}
         saving={saving}
-        onSave={bingoId ? handleSendUpdateTemplateBingo : handleOnClickSendBingoCreated}
-        onDelete={isTemplateProp ? deleteTemplate : deleteBingo}
+        dirty={dirty}
+        onSave={handleSave}
+        onDelete={handleDelete}
       />
-      <CustomBingoTabs data={data} />
+
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg ${
+            toast.color === "green" ? "bg-green-600" : "bg-red-600"
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
+
+      <div className="mx-auto max-w-6xl px-4 py-6">
+        {loadError ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">{loadError}</div>
+        ) : !loaded ? (
+          <p className="py-16 text-center text-gray-500">Cargando…</p>
+        ) : (
+          <div className="flex flex-col gap-6 lg:flex-row">
+            <nav className="lg:w-56 lg:shrink-0" aria-label="Secciones del editor">
+              <ol className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-40 lg:flex-col lg:overflow-visible">
+                {sections.map((s, i) => {
+                  const active = section === s.id;
+                  const Icon = s.icon;
+                  return (
+                    <li key={s.id} className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSection(s.id)}
+                        aria-current={active ? "step" : undefined}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+                          active
+                            ? "bg-white shadow-sm ring-1 ring-gray-200"
+                            : "text-gray-600 hover:bg-white/70"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                            active ? "bg-indigo-600 text-white" : "bg-gray-200 text-gray-600"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-gray-900">
+                            <span className="text-gray-400">{i + 1}.</span> {s.label}
+                          </span>
+                          <span className={`flex items-center gap-1 text-xs ${s.warn ? "text-amber-700" : "text-gray-500"}`}>
+                            {s.warn && <ExclamationTriangleIcon className="h-3.5 w-3.5" />}
+                            {s.summary}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+
+            <div className="min-w-0 flex-1">
+              {section === "carton" && <CardSection nameError={nameError} />}
+              {section === "valores" && <ValuesSection />}
+              {section === "apariencia" && <AppearanceSection />}
+              {section === "figuras" && <FiguresBingo />}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
 
-export default BingoConfig;
+export default CustomizeBingo;

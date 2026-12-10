@@ -1,52 +1,61 @@
 import { useContext, useEffect, useMemo, useState } from "react";
-import {
-  Card,
-  CardBody,
-  Typography,
-  Button,
-  Input,
-} from "@material-tailwind/react";
 import { v4 as uuidv4 } from "uuid";
+import { TrashIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import { NewBingoContext } from "../../context/NewBingoContext";
 import { useLoading } from "../../../../context/LoadingContext";
+import { useAuth } from "../../../../context/AuthContext";
 import bingoFigureServices from "../../../../services/bingoFigureServices";
 import { uploadBase64ImageToFirebase } from "../../../../utils/validationImageExternalUrl";
+import { SIZES, GRID_COLS, sideOf, readImageFile } from "../../editorUtils";
+import { SectionCard, SectionTitle, Segmented } from "../sections/SectionCard";
 
-import { TrashIcon } from "@heroicons/react/24/outline";
-import { useAuth } from "../../../../context/AuthContext";
+// Dibuja la figura (casillas elegidas) como PNG, para no exigir una imagen aparte.
+const drawFigure = (side, cells) => {
+  const size = 300;
+  const gap = 8;
+  const cell = (size - gap * (side + 1)) / side;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#111827";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < side * side; i++) {
+    const x = gap + (i % side) * (cell + gap);
+    const y = gap + Math.floor(i / side) * (cell + gap);
+    ctx.fillStyle = cells.includes(i) ? "#6366f1" : "#ffffff";
+    ctx.fillRect(x, y, cell, cell);
+  }
+  return canvas.toDataURL("image/png");
+};
 
-const DEFAULT_FORMATS = ["3x3", "4x4", "5x5"];
+const emptyForm = (format) => ({ title: "", category: "", format, cells: [], image: "" });
 
+// Figuras para ganar: crear las propias y ver las disponibles. La figura de
+// cada partida se elige en el panel de juego.
 const FiguresBingo = () => {
   const { bingo } = useContext(NewBingoContext);
   const { showLoading, hideLoading } = useLoading();
   const { user } = useAuth();
+  const bingoFormat = bingo?.dimensions || "5x5";
 
   const [figures, setFigures] = useState([]);
-  const [filterFormat, setFilterFormat] = useState(bingo?.dimensions || "5x5");
-  const [form, setForm] = useState({
-    title: "",
-    format: bingo?.dimensions || "5x5",
-    category: "",
-    indices: "",
-    imageBase64: "",
-  });
-  const [selectedPositions, setSelectedPositions] = useState([]);
+  const [filterFormat, setFilterFormat] = useState(bingoFormat);
+  const [form, setForm] = useState(() => emptyForm(bingoFormat));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const gridColsClass = {
-    "3x3": "grid-cols-3",
-    "4x4": "grid-cols-4",
-    "5x5": "grid-cols-5",
-  };
+  // Si el bingo cambia de tamaño (o termina de cargar), seguirlo.
+  useEffect(() => {
+    setFilterFormat(bingoFormat);
+    setForm((f) => (f.cells.length ? f : { ...f, format: bingoFormat }));
+  }, [bingoFormat]);
 
   const loadFigures = async () => {
     try {
-      const data = await bingoFigureServices.getAllFigures();
-      setFigures(data || []);
-    } catch (err) {
-      setError("Error al cargar figuras");
+      setFigures((await bingoFigureServices.getAllFigures()) || []);
+    } catch {
+      setError("No se pudieron cargar las figuras.");
     }
   };
 
@@ -54,344 +63,230 @@ const FiguresBingo = () => {
     loadFigures();
   }, []);
 
-  const groupedFigures = useMemo(() => {
-    const filtered = filterFormat
-      ? figures.filter((figure) => figure.format === filterFormat)
-      : figures;
+  const grouped = useMemo(
+    () =>
+      figures
+        .filter((f) => f.format === filterFormat)
+        .reduce((acc, f) => {
+          const key = f.category || "Sin categoría";
+          (acc[key] ||= []).push(f);
+          return acc;
+        }, {}),
+    [figures, filterFormat]
+  );
 
-    return filtered.reduce((acc, figure) => {
-      const category = figure.category || "Sin categoria";
-      if (!acc[category]) acc[category] = [];
-      acc[category].push(figure);
-      return acc;
-    }, {});
-  }, [figures, filterFormat]);
+  const side = sideOf(form.format);
 
-  const handleInputChange = (event) => {
-    const { name, value } = event.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-  };
+  const toggleCell = (i) =>
+    setForm((f) => ({
+      ...f,
+      cells: f.cells.includes(i) ? f.cells.filter((c) => c !== i) : [...f.cells, i],
+    }));
 
-  const handleFormatChange = (event) => {
-    const value = event.target.value;
-    setForm((prev) => ({ ...prev, format: value, indices: "" }));
-    setSelectedPositions([]);
-  };
-
-  const handleFilterChange = (event) => {
-    setFilterFormat(event.target.value);
-  };
-
-  const handleImageChange = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setForm((prev) => ({ ...prev, imageBase64: reader.result }));
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const parseIndices = (value) => {
-    return value
-      .split(",")
-      .map((item) => parseInt(item.trim(), 10))
-      .filter((item) => Number.isFinite(item));
-  };
-
-  const handleTogglePosition = (index) => {
-    setSelectedPositions((prev) => {
-      const updated = prev.includes(index)
-        ? prev.filter((pos) => pos !== index)
-        : [...prev, index];
-      const sorted = [...updated].sort((a, b) => a - b);
-      setForm((prevForm) => ({
-        ...prevForm,
-        indices: sorted.join(","),
-      }));
-      return updated;
-    });
-  };
-
-  const handleClearPositions = () => {
-    setSelectedPositions([]);
-    setForm((prev) => ({ ...prev, indices: "" }));
-  };
-
-  const renderPositionGrid = () => {
-    const gridSizeMap = {
-      "3x3": 9,
-      "4x4": 16,
-      "5x5": 25,
-    };
-    const total = gridSizeMap[form.format] || 0;
-
-    return (
-      <div
-        className={`grid ${gridColsClass[form.format]} gap-1 justify-center items-center`}
-      >
-        {Array.from({ length: total }, (_, index) => (
-          <button
-            key={index}
-            type="button"
-            className={`flex items-center justify-center w-8 h-8 text-xs rounded ${
-              selectedPositions.includes(index)
-                ? "bg-green-500 text-white"
-                : "bg-blue-100 text-blue-gray-700"
-            }`}
-            onClick={() => handleTogglePosition(index)}
-          >
-            {index}
-          </button>
-        ))}
-      </div>
-    );
-  };
-
-  const handleCreateFigure = async () => {
+  const handleCreate = async (e) => {
+    e.preventDefault();
     setError("");
-    const indexArray = parseIndices(form.indices);
-
-    if (!form.title || !form.format || !form.category || !indexArray.length) {
-      setError("Completa titulo, formato, categoria e indices");
-      return;
-    }
-
-    if (!form.imageBase64) {
-      setError("Selecciona una imagen para la figura");
-      return;
-    }
+    if (!form.title.trim()) return setError("Ponle un nombre a la figura.");
+    if (!form.cells.length) return setError("Marca las casillas que forman la figura.");
 
     setIsSaving(true);
     showLoading();
-
     try {
-      const imageUrl = await uploadBase64ImageToFirebase(
-        form.imageBase64,
+      const cells = [...form.cells].sort((a, b) => a - b);
+      const image = await uploadBase64ImageToFirebase(
+        form.image || drawFigure(side, cells),
         uuidv4()
       );
-
       await bingoFigureServices.createFigure({
-        title: form.title,
+        title: form.title.trim(),
+        category: form.category.trim() || "Mis figuras",
         format: form.format,
-        category: form.category,
-        image: imageUrl,
-        index_to_validate: indexArray,
+        image,
+        index_to_validate: cells,
       });
-
-      setForm({
-        title: "",
-        format: form.format,
-        category: "",
-        indices: "",
-        imageBase64: "",
-      });
-      setSelectedPositions([]);
-
+      setForm(emptyForm(form.format));
+      setFilterFormat(form.format);
       await loadFigures();
-    } catch (err) {
-      setError("No se pudo crear la figura");
+    } catch {
+      setError("No se pudo crear la figura. Intenta de nuevo.");
     } finally {
       hideLoading();
       setIsSaving(false);
     }
   };
 
-  const handleDeleteFigure = async (id) => {
-    if (!window.confirm("¿Está seguro de eliminar esta figura?")) return;
-    
+  const handleDelete = async (figure) => {
+    if (!window.confirm(`¿Eliminar la figura «${figure.title}»?`)) return;
     showLoading();
     try {
-      await bingoFigureServices.deleteFigure(id);
+      await bingoFigureServices.deleteFigure(figure._id);
       await loadFigures();
-    } catch (err) {
-      setError("Error al eliminar la figura");
+    } catch {
+      setError("No se pudo eliminar la figura.");
     } finally {
       hideLoading();
     }
   };
 
+  const formatOptions = SIZES.map((s) => ({ id: s, label: s }));
+
   return (
-    <div className="w-full">
-      <div className="w-full max-w-6xl mx-auto">
-        <div className="mb-6 rounded-2xl border border-blue-gray-100 bg-gradient-to-br from-amber-50 to-sky-50 p-6">
-          <Typography variant="h4" className="mb-2">
-            Figuras de bingo
-          </Typography>
-          <Typography variant="paragraph" color="gray">
-            Crea y organiza figuras segun el formato del carton.
-          </Typography>
-        </div>
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+        <InformationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />
+        <p>
+          Una figura indica qué casillas debe completar un jugador para cantar bingo. La figura de
+          cada partida se elige al jugar, desde el panel del anfitrión. Aquí puedes crear figuras
+          propias, que quedan disponibles para todos tus bingos.
+        </p>
       </div>
 
-      <Card className="w-full max-w-6xl mx-auto mb-6 rounded-2xl border border-blue-gray-100 shadow-sm">
-        <CardBody>
-          <div className="flex flex-col gap-1 mb-4">
-            <Typography variant="h5">Crear figura</Typography>
-            <Typography variant="small" color="gray">
-              Define la figura y selecciona las celdas del carton.
-            </Typography>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Input
-              label="Titulo"
-              name="title"
-              value={form.title}
-              onChange={handleInputChange}
+      <SectionCard>
+        <SectionTitle title="Crear figura" />
+        <form onSubmit={handleCreate} className="grid gap-6 md:grid-cols-[auto_1fr]">
+          <div className="flex flex-col items-start gap-3">
+            <Segmented
+              options={formatOptions}
+              value={form.format}
+              size="sm"
+              onChange={(format) => setForm((f) => ({ ...f, format, cells: [] }))}
             />
-            <Input
-              label="Categoria"
-              name="category"
-              value={form.category}
-              onChange={handleInputChange}
-            />
-            <div>
-              <label className="text-sm text-blue-gray-600">Formato</label>
-              <select
-                className="w-full border border-blue-gray-200 rounded-md px-2 py-2"
-                value={form.format}
-                onChange={handleFormatChange}
-              >
-                {DEFAULT_FORMATS.map((format) => (
-                  <option key={format} value={format}>
-                    {format}
-                  </option>
-                ))}
-              </select>
+            <div className={`grid ${GRID_COLS[side]} w-56 gap-1.5 rounded-xl bg-gray-900 p-2.5`}>
+              {Array.from({ length: side * side }, (_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => toggleCell(i)}
+                  aria-pressed={form.cells.includes(i)}
+                  aria-label={`Casilla ${i + 1}`}
+                  className={`aspect-square rounded-md transition ${
+                    form.cells.includes(i) ? "bg-indigo-500" : "bg-white hover:bg-indigo-100"
+                  }`}
+                />
+              ))}
             </div>
-            <Input
-              label="Indices (coma separados)"
-              name="indices"
-              value={form.indices}
-              onChange={handleInputChange}
-              readOnly
-              placeholder="0,1,2,3,4"
-            />
-          </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-blue-gray-100 bg-blue-gray-50/40 p-4">
-              <div className="flex items-center justify-between mb-3">
-                <Typography variant="small" color="blue-gray">
-                  Selecciona indices del carton
-                </Typography>
-                <Button
-                  variant="text"
-                  size="sm"
-                  onClick={handleClearPositions}
+            <p className="text-xs text-gray-500">
+              {form.cells.length} {form.cells.length === 1 ? "casilla" : "casillas"} ·{" "}
+              {form.cells.length > 0 && (
+                <button
+                  type="button"
+                  className="font-semibold text-indigo-600"
+                  onClick={() => setForm((f) => ({ ...f, cells: [] }))}
                 >
                   Limpiar
-                </Button>
-              </div>
-              <div className="rounded-lg bg-white/80 p-3 shadow-inner">
-                {renderPositionGrid()}
-              </div>
-            </div>
-            <div className="rounded-xl border border-blue-gray-100 bg-white p-4">
-              <Typography variant="small" color="blue-gray" className="mb-2">
-                Imagen de la figura
-              </Typography>
-              <input
-                type="file"
-                accept="image/*"
-                className="block w-full text-sm text-blue-gray-700"
-                onChange={handleImageChange}
-              />
-              {form.imageBase64 && (
-                <div className="mt-3 rounded-lg border border-blue-gray-100 bg-blue-gray-50/40 p-3">
-                  <img
-                    src={form.imageBase64}
-                    alt="Preview"
-                    className="w-full h-28 object-contain"
-                  />
-                </div>
+                </button>
               )}
-            </div>
-          </div>
-          {error && (
-            <Typography color="red" className="mt-3">
-              {error}
-            </Typography>
-          )}
-          <Button
-            className="mt-4"
-            onClick={handleCreateFigure}
-            disabled={isSaving}
-          >
-            {isSaving ? "Guardando..." : "Crear figura"}
-          </Button>
-        </CardBody>
-      </Card>
-
-      <Card className="w-full max-w-6xl mx-auto rounded-2xl border border-blue-gray-100 shadow-sm">
-        <CardBody>
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
-            <Typography variant="h5">Figuras disponibles</Typography>
-            <div className="flex items-center gap-2">
-              <Typography variant="small">Formato</Typography>
-              <select
-                className="border border-blue-gray-200 rounded-md px-2 py-1"
-                value={filterFormat}
-                onChange={handleFilterChange}
-              >
-                {DEFAULT_FORMATS.map((format) => (
-                  <option key={format} value={format}>
-                    {format}
-                  </option>
-                ))}
-              </select>
-            </div>
+            </p>
           </div>
 
-          {Object.keys(groupedFigures).length ? (
-            Object.entries(groupedFigures).map(([category, items]) => (
-              <div key={category} className="mb-5">
-                <Typography variant="h6" className="mb-2">
-                  {category}
-                </Typography>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {items.map((figure) => (
-                    <Card
-                      key={figure._id}
-                      className="p-3 rounded-xl border border-blue-gray-100 shadow-sm relative group"
-                    >
-                      {/* Las figuras del catálogo (sin dueño) no se pueden borrar. */}
-                      {figure.creator_id === user?.uid && (
-                      <button
-                        onClick={() => handleDeleteFigure(figure._id)}
-                        className="absolute top-2 right-2 p-1.5 bg-red-50 text-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100"
-                        title="Eliminar figura"
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                      )}
-                      <Typography
-                        variant="small"
-                        className="mb-2 text-blue-gray-700"
-                      >
-                        {figure.title}
-                      </Typography>
-                      <img
-                        src={figure.image}
-                        alt={figure.title}
-                        className="w-full h-24 object-contain"
-                      />
-                      <Typography
-                        variant="small"
-                        className="mt-2 text-blue-gray-500"
-                      >
-                        {figure.format}
-                      </Typography>
-                    </Card>
-                  ))}
-                </div>
+          <div className="flex max-w-md flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
+              Nombre
+              <input
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="Ej.: Letra T"
+                className="rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
+              Categoría <span className="font-normal text-gray-500">(opcional)</span>
+              <input
+                value={form.category}
+                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                placeholder="Mis figuras"
+                className="rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+              />
+            </label>
+            <div className="text-sm">
+              <p className="font-medium text-gray-700">
+                Imagen <span className="font-normal text-gray-500">(opcional)</span>
+              </p>
+              <p className="text-gray-500">Si no subes una, se genera a partir de las casillas.</p>
+              <div className="mt-2 flex items-center gap-3">
+                {form.image && (
+                  <img src={form.image} alt="" className="h-12 w-12 rounded-md border object-contain" />
+                )}
+                <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 font-semibold text-gray-700 hover:bg-gray-50">
+                  {form.image ? "Cambiar" : "Subir imagen"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const image = await readImageFile(file);
+                        setForm((f) => ({ ...f, image }));
+                      }
+                    }}
+                  />
+                </label>
+                {form.image && (
+                  <button
+                    type="button"
+                    className="font-semibold text-red-600"
+                    onClick={() => setForm((f) => ({ ...f, image: "" }))}
+                  >
+                    Quitar
+                  </button>
+                )}
               </div>
-            ))
-          ) : (
-            <Typography>No hay figuras para este formato</Typography>
-          )}
-        </CardBody>
-      </Card>
+            </div>
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+            >
+              {isSaving ? "Guardando…" : "Crear figura"}
+            </button>
+          </div>
+        </form>
+      </SectionCard>
+
+      <SectionCard>
+        <SectionTitle
+          title="Figuras disponibles"
+          action={<Segmented options={formatOptions} value={filterFormat} size="sm" onChange={setFilterFormat} />}
+        />
+        {filterFormat !== bingoFormat && (
+          <p className="mb-3 text-sm text-amber-700">
+            Este bingo es de {bingoFormat}: solo podrá usar figuras de ese formato.
+          </p>
+        )}
+        {Object.keys(grouped).length ? (
+          Object.entries(grouped).map(([category, items]) => (
+            <div key={category} className="mb-5 last:mb-0">
+              <h3 className="mb-2 text-sm font-semibold text-gray-700">{category}</h3>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {items.map((figure) => {
+                  const mine = figure.creator_id && figure.creator_id === user?.uid;
+                  return (
+                    <div key={figure._id} className="group relative rounded-xl border border-gray-200 p-3">
+                      {mine && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(figure)}
+                          className="absolute right-2 top-2 rounded-full bg-white p-1.5 text-red-500 opacity-0 shadow transition hover:bg-red-50 focus:opacity-100 group-hover:opacity-100"
+                          aria-label={`Eliminar ${figure.title}`}
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      )}
+                      <img src={figure.image} alt="" className="mx-auto h-20 w-full object-contain" />
+                      <p className="mt-2 truncate text-sm font-medium text-gray-900">{figure.title}</p>
+                      <p className="text-xs text-gray-500">{mine ? "Mía" : "Catálogo"}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-gray-500">No hay figuras de {filterFormat}.</p>
+        )}
+      </SectionCard>
     </div>
   );
 };

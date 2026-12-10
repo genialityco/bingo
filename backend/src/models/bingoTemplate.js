@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { gridStyleSchema } from "./gridStyle";
 
 const { Schema, Types } = mongoose;
 
@@ -17,6 +18,14 @@ const bingoAppearanceSchema = new Schema({
       "https://firebasestorage.googleapis.com/v0/b/eviusauth.appspot.com/o/template%2FbingoFooter.png?alt=media&token=08c9bac6-563d-419a-b207-d2dd2846ba1d",
   },
   dial_image: { type: String, default: null },
+  // Imagen o texto de las celdas libres (tienen prioridad sobre positions_disabled[].default_image).
+  free_cell_image: { type: String, default: null },
+  free_cell_text: { type: String, default: null, maxlength: 40 },
+  grid_style: { type: gridStyleSchema, default: undefined },
+  // Pantalla del anfitrión (la que se comparte en la llamada): imagen de fondo
+  // y cuánto se oscurece (0-0.9) para que se lea el contenido encima.
+  stage_background: { type: String, default: null },
+  stage_overlay: { type: Number, min: 0, max: 0.9, default: null },
 });
 
 const bingoValueSchema = new Schema({

@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Real-time online bingo app (code comments, UI text and API messages are mostly in Spanish). Two independent npm projects with no shared root package:
 
 - `backend/` — Express + Mongoose + Socket.IO API (Node, ES modules transpiled at runtime by `@babel/register`).
-- `frontend/` — React 18 + Vite SPA (Tailwind + `@material-tailwind/react`, react-three-fiber for the 3D ballot machine, Firebase client SDK for auth/storage).
+- `frontend/` — React 18 + Vite SPA (Tailwind + `@material-tailwind/react`, react-three-fiber for the 3D ballot machine, Firebase client SDK for auth/storage). `tailwind.config.js` is wrapped in `withMT`, which replaces the color palette: `slate`, `emerald`, `rose`, `zinc` and similar classes are not generated. Use `gray`, `green`, `red`, etc., or arbitrary hex values.
 
 There are no tests in either project.
 
@@ -50,19 +50,20 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
 - The change stream in `config/db.js` projects only `history_of_ballots`/`bingo_figure`, invalidates `utils/bingoCache.js`, and emits `bingoState`; the realtime layer coalesces it (150ms) and sends `ballotsUpdate` to the room. Players apply it directly; they only refetch the bingo when `figureChanged` is true. Because every instance watches the change stream, ballot updates work across multiple backend instances without a Redis adapter (`sangBingo` and join announcements are still per-instance).
 - `bingo.service` reads (`getBingoById`, `findBingoByField('bingo_code')`, `getBingoState`) are cached, `.lean()` and shared — don't mutate returned objects.
 - `POST /bingos/sangBingo` responds 202 immediately (429 if that cardboard is already being validated), validates that every index of `bingo_figure.index_to_validate` is `"Disabled"` or drawn (no figure → no winner), and emits the result to the room after a deliberate 10s delay.
-- `announcePlayer` join messages are batched per room every 3s into one `userConnected`. The frontend emits `chat message`, which the backend does not relay (chat is not functional).
+- `announcePlayer` join messages are batched per room every 3s into one `userConnected`. There is no chat.
 - Player cardboard marks are saved debounced (800ms) from `PlayerBingoPage`; the bingo claim uses client-side marks, not the DB copy.
 
 ### Frontend
 - Routes are declared in `src/App.jsx` (old URLs like `/bingo-game/...`, `/play-bingo/...`, `/customize-bingo?...`, `/list-bingos` redirect to the new ones). Pages live in `src/pages/<name>View/`:
   - `/` `HomePage` — two paths: "Jugar un bingo" (room code) and "Crear un bingo".
-  - `/jugar` `joinView/JoinGame` (code + name → anonymous session) and `/jugar/:bingoCode` `playerBingoView` (player card, ballot history, socket listeners). A player without a cardboard in the room chooses a new one or recovers theirs by code.
+  - `/jugar` `joinView/JoinGame` (code + name → anonymous session) and `/jugar/:bingoCode` `playerBingoView` (`PlayerBingoPage`: current ball + figure, card, ¡Bingo! button that lights up when the marked and drawn cells complete the figure, drawn ballots, activity; sounds in `useGameSounds`). The page fits the viewport: `useFitWidth` (`components/useCardLayout.js`) sizes the card so it is always fully visible, and card text is sized in `cqw` so it scales with the card. Phones get a bottom bar (Balotas sheet + ¡Bingo!); `useFullscreen` hides the app header even where the Fullscreen API is missing (iPhone). A player without a cardboard in the room chooses a new one or recovers theirs by code; "Cambiar cartón" is only offered before the first ballot.
   - `/organizador/registro|ingresar` `authView/OrganizerAuth`; everything else under `/organizador` is wrapped in `components/RequireOrganizer`:
     - `/organizador` `organizerView/OrganizerDashboard` — "Mis bingos" + templates (mine / catalog), create bingo from blank or template.
     - `/organizador/bingos/:id/editar`, `/organizador/plantillas/:id/editar`, `/organizador/plantillas/nueva` — `customizeBingoView/CustomizeBingo` (prop `isTemplate`); editor state is global in `context/NewBingoContext.jsx` (`resetBingo()` for new templates).
-    - `/organizador/bingos/:id/jugar` — `bingoControlPanelView` (host draws ballots, watches `sangBingo` claims).
+    - `/organizador/bingos/:id/jugar` — `bingoControlPanelView`: presentation screen meant to be shared on a video call (no app header: see `NO_HEADER` in `components/Layout.jsx`; dark, fullscreen toggle). `DrawStage` (animated draw, Space/Enter shortcut), `BallotBoard` (all ballots, drawn ones lit), `Claims` (`sangBingo` list plus a full-screen announcement). `Ball`, `ballUtils` (colors, text fitting, `CLAIM`) and `Claims` live in `components/Bingo/` and are shared with the player view. Claims are kept in `localStorage` under `bingoClaims:<bingoId>`. The background (also used by the player view) comes from `bingo_appearance.stage_background`/`stage_overlay` (configured in the editor’s Apariencia step; see `utils/stageBackground.js`).
   - `/bingo/:bingoId/addValue` `bingoAddValueView` — **public** form where third parties (e.g. companies at an event) contribute a value to a bingo.
   - `/balotera` `lotteryMachineView` — 3D ballot machine demo (react-three-fiber, models under `public/models3d/`).
+- Card look: `bingo_appearance` holds the images (banner/background/footer/marker, `free_cell_image`/`free_cell_text`) plus `grid_style` (fonts, number colors/effects, cells, B-I-N-G-O header row; schema in `backend/src/models/gridStyle.js`). `utils/cardTheme.js` holds the presets (Clásico, Grunge, Neón, Callejero, Retro) and resolves missing fields to "Clásico", so older bingos look the same. `PlayerBingoCard` is the only card renderer (the host's `components/BingoCard.jsx` wraps it).
 - API access goes through `src/services/*`; service functions take `showLoading`/`hideLoading` callbacks from `LoadingContext`.
 - `AuthContext` exposes `user`, `userName`, `isOrganizer`, `playAs(name)`, `registerOrganizer`, `loginOrganizer`, `resetPassword`, `handleLogout`; Firebase errors are translated with `utils/authErrors.js`. Images are uploaded to Firebase Storage (`utils/validationImageExternalUrl.js`, `utils/imageUploadHelpers.js`).
 

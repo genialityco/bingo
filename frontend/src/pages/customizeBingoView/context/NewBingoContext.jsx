@@ -1,51 +1,51 @@
-import React, { createContext, useState } from "react";
+import React, { createContext, useCallback, useState } from "react";
 
 export const NewBingoContext = createContext();
 
 // Estado inicial de un bingo o plantilla nuevos.
-const emptyBingo = () => ({
-    name: "",
-    rules: "",
-    creator_id: null,
-    bingo_appearance: {
-      background_color: "",
-      background_image: "",
-      banner: "",
-      footer: "",
-      dial_image: "",
-    },
-    bingo_values: [
-      {
-        carton_value: "",
-        carton_type: "",
-        ballot_value: "",
-        ballot_type: "",
-        position: [],
-      },
-    ],
-    positions_disabled: [
-      {
-        position: 0,
-        default_image: "",
-      },
-    ],
-    dimensions: "",
+export const emptyBingo = () => ({
+  name: "",
+  bingo_appearance: {
+    background_color: "",
+    background_image: "",
+    banner: "",
+    footer: "",
+    dial_image: "",
+  },
+  bingo_values: [],
+  positions_disabled: [],
+  dimensions: "5x5",
 });
 
 export const NewBingoContextProvider = (props) => {
-  //estado creación de un objeto del carton del bingo personalizado
   const [bingo, setBingo] = useState(emptyBingo);
+  // true cuando hay cambios del organizador sin guardar.
+  const [dirty, setDirty] = useState(false);
+
+  // Cambio hecho por el organizador (acepta objeto o función, como setState).
+  const updateBingo = useCallback((updatedData) => {
+    setBingo(updatedData);
+    setDirty(true);
+  }, []);
+
+  // Carga desde la API: no cuenta como cambio.
+  const loadBingo = useCallback((data) => {
+    setBingo({ ...emptyBingo(), ...data });
+    setDirty(false);
+  }, []);
 
   // Vuelve al estado vacío (al abrir "Nueva plantilla" después de editar otro bingo).
-  const resetBingo = () => setBingo(emptyBingo());
+  const resetBingo = useCallback(() => {
+    setBingo(emptyBingo());
+    setDirty(false);
+  }, []);
 
-  // Función para modificar el estado del bingo
-  const updateBingo = (updatedData) => {
-    setBingo(updatedData);
-  };
+  const markSaved = useCallback(() => setDirty(false), []);
 
   return (
-    <NewBingoContext.Provider value={{ bingo, updateBingo, resetBingo }}>
+    <NewBingoContext.Provider
+      value={{ bingo, updateBingo, loadBingo, resetBingo, dirty, markSaved }}
+    >
       {props.children}
     </NewBingoContext.Provider>
   );
