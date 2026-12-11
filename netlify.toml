@@ -8,9 +8,8 @@
   NODE_ENV = "development"
   SECRETS_SCAN_ENABLED = "false"
 
-[context.production.environment]
-  VITE_SOCKET_SERVER_URL = "https://backend-bingo-2lo6r.ondigitalocean.app"
-  VITE_APP_URL_DEPLOYMENT = "https://backend-bingo-2lo6r.ondigitalocean.app"
+# VITE_APP_URL_DEPLOYMENT y VITE_SOCKET_SERVER_URL (URL del backend en App Platform)
+# y las VITE_FIREBASE_* se configuran en Netlify: Site configuration > Environment variables.
 
 [[redirects]]
   from = "/*"

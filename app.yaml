@@ -1,44 +1,57 @@
-name: bingo-app
+# Spec de DigitalOcean App Platform: solo el backend (el frontend va en Netlify).
+# Crear la app: doctl apps create --spec app.yaml   (o desde el panel, con los mismos valores).
+# Las variables SECRET se completan en el panel: Settings > bingo-api > Environment Variables.
+# Los valores de FIREBASE_* salen del JSON de la cuenta de servicio de Firebase Admin;
+# FIREBASE_PRIVATE_KEY puede pegarse con saltos de línea reales o con "\n".
+name: bingo
+region: nyc
 
 services:
-  # Backend API Node.js
   - name: bingo-api
     github:
+      repo: genialityco/bingo
       branch: main
-      repo: your-username/bingo  # Cambia con tu repo
+      deploy_on_push: true
     source_dir: backend
+    environment_slug: node-js
     build_command: npm ci
-    run_command: npm run prod
+    run_command: npm start
+    http_port: 8080
+    # Una sola instancia: los anuncios de "cantó bingo" y de jugadores que entran
+    # son por instancia (ver CLAUDE.md). Subir el tamaño antes que el número.
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      http_path: /
     envs:
       - key: NODE_ENV
         value: production
-      - key: MONGODB_URI
-        scope: RUN_AND_BUILD_TIME
-        value: ${db.username}:${db.password}@${db.host}:${db.port}/${db.database}?authSource=admin
-      - key: FIREBASE_SERVICE_ACCOUNT_KEY
-        scope: RUN_AND_BUILD_TIME
-        value: ${FIREBASE_SERVICE_ACCOUNT_KEY}
       - key: PORT
-        value: "3000"
-    http_port: 3000
-    health_check:
-      http_path: /
-
-# Frontend como Static Site
-static_sites:
-  - name: bingo-frontend
-    github:
-      branch: main
-      repo: your-username/bingo  # Cambia con tu repo
-    source_dir: frontend
-    build_command: npm install && npm run build
-    output_dir: dist
-    envs:
-      - key: VITE_SOCKET_SERVER_URL
-        value: https://${bingo-api.name}.${APP_DOMAIN}
-
-# Base de datos MongoDB
-databases:
-  - name: mongodb
-    engine: MONGODB
-    version: "6"
+        value: "8080"
+      # MongoDB con replica set (Atlas): el backend abre un change stream.
+      - key: DB_URI
+        type: SECRET
+      - key: FIREBASE_TYPE
+        value: service_account
+      - key: FIREBASE_PROJECT_ID
+        type: SECRET
+      - key: FIREBASE_PRIVATE_KEY_ID
+        type: SECRET
+      - key: FIREBASE_PRIVATE_KEY
+        type: SECRET
+      - key: FIREBASE_CLIENT_EMAIL
+        type: SECRET
+      - key: FIREBASE_CLIENT_ID
+        type: SECRET
+      - key: FIREBASE_AUTH_URI
+        value: https://accounts.google.com/o/oauth2/auth
+      - key: FIREBASE_TOKEN_URI
+        value: https://oauth2.googleapis.com/token
+      - key: FIREBASE_AUTH_PROVIDER_CERT_URL
+        value: https://www.googleapis.com/oauth2/v1/certs
+      - key: FIREBASE_CLIENT_CERT_URL
+        type: SECRET
+      - key: FIREBASE_UNIVERSE_DOMAIN
+        value: googleapis.com
+      - key: FIREBASE_DATABASE_URL
+        type: SECRET
