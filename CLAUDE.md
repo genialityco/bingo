@@ -25,7 +25,7 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
 
 ## Environment
 
-- Backend loads `.env` and then `.env.${NODE_ENV}` (see `src/config/db.js`, `src/app.js`). The Mongo connection reads **`DB_URI`**, even though `.env.production.example` and `app.yaml` mention `MONGODB_URI`.
+- Backend loads `.env` and then `.env.${NODE_ENV}` (see `src/config/db.js`, `src/app.js`). The Mongo connection reads **`DB_URI`**. Production variables are listed in `app.yaml` and `backend/.env.production.example`.
 - Firebase Admin (`src/config/firebase/admin.js`) is built from individual `FIREBASE_*` env vars (`FIREBASE_PRIVATE_KEY` must be set or startup throws).
 - MongoDB must be a replica set (e.g. Atlas): `db.js` opens a change stream on the `bingos` collection.
 - Frontend env: see `frontend/.env.local.example` (`VITE_APP_URL_DEPLOYMENT` is the API base URL, `VITE_SOCKET_SERVER_URL`, `VITE_FIREBASE_*`).
@@ -68,6 +68,6 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
 - `AuthContext` exposes `user`, `userName`, `isOrganizer`, `playAs(name)`, `registerOrganizer`, `loginOrganizer`, `resetPassword`, `handleLogout`; Firebase errors are translated with `utils/authErrors.js`. Images are uploaded to Firebase Storage (`utils/validationImageExternalUrl.js`, `utils/imageUploadHelpers.js`).
 
 ## Deployment
-- Frontend: Netlify (`netlify.toml`, base `frontend`, SPA redirect); production env points to the DigitalOcean backend.
-- Backend: DigitalOcean App Platform (`app.yaml`, `source_dir: backend`, `npm run prod`).
+- Frontend: Netlify (`netlify.toml`, base `frontend`, SPA redirect). `VITE_*` (including the backend URL) are set in the Netlify UI, not in `netlify.toml`.
+- Backend: DigitalOcean App Platform (`app.yaml` spec, backend only, `source_dir: backend`, `npm start`, port 8080, one instance). The backend does not serve the frontend.
 - Main development branch is `development`; `main` is the deploy branch.

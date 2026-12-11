@@ -2,7 +2,6 @@ import { config } from "dotenv";
 config({ path: `.env.${process.env.NODE_ENV}` });
 
 import "./config/db.js";
-import path from "path";
 import express from "express";
 import morgan from "morgan";
 import cors from "cors";
@@ -67,14 +66,6 @@ app.use((err, req, res, next) => {
 
   res.status(statusCode).json({ result: "error", message });
 });
-
-// Configuración en producción
-if (isProd) {
-  app.use(express.static("frontend/dist"));
-  app.get("*", (req, res) => {
-    res.sendFile(path.resolve("frontend", "dist", "index.html"));
-  });
-}
 
 setupRealtime(io);
 
