@@ -2,7 +2,7 @@ import { PlayerBingoCard } from "../pages/playerBingoView/components/PlayerBingo
 
 // Cartón de solo lectura para el anfitrión: se ve igual que el del jugador
 // (misma apariencia y estilo de cuadrícula), sin poder marcar casillas.
-const BingoCardStatic = ({ bingoCard, rows, bingoAppearance, cardboardCode }) => {
+const BingoCardStatic = ({ bingoCard, rows, bingoAppearance, cardboardCode, highlight }) => {
   if (!bingoCard) {
     return <p>Cargando configuración del bingo...</p>;
   }
@@ -17,6 +17,7 @@ const BingoCardStatic = ({ bingoCard, rows, bingoAppearance, cardboardCode }) =>
         bingoAppearance={bingoAppearance || {}}
         onMarkSquare={() => {}}
         cardboardCode={cardboardCode}
+        highlight={highlight}
       />
     </div>
   );

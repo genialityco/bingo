@@ -10,7 +10,8 @@ config({ path: `.env.${process.env.NODE_ENV}` });
 const { DB_URI } = process.env;
 
 // Campos de un bingo que les importan a los jugadores en tiempo real.
-const LIVE_FIELDS = ["history_of_ballots", "bingo_figure"];
+// updated_at cambia cuando el organizador edita la configuración (valores, apariencia…).
+const LIVE_FIELDS = ["history_of_ballots", "bingo_figure", "updated_at"];
 
 function touchesLiveFields(change) {
   if (change.operationType !== "update") return true; // replace/insert: documento completo
@@ -32,6 +33,11 @@ function figureChanged(change) {
   return "bingo_figure" in updatedFields || removedFields.includes("bingo_figure");
 }
 
+function configChanged(change) {
+  if (change.operationType !== "update") return true;
+  return "updated_at" in (change.updateDescription?.updatedFields || {});
+}
+
 // Escucha cambios en `bingos` y publica un evento pequeño por bingo.
 // Mongo devuelve solo los campos proyectados, no el documento completo.
 function watchBingos() {
@@ -45,6 +51,7 @@ function watchBingos() {
           updateDescription: 1,
           "fullDocument.history_of_ballots": 1,
           "fullDocument.bingo_figure": 1,
+          "fullDocument.updated_at": 1,
         },
       },
     ],
@@ -65,6 +72,8 @@ function watchBingos() {
         ? String(change.fullDocument.bingo_figure)
         : null,
       figureChanged: figureChanged(change),
+      configChanged: configChanged(change),
+      updated_at: change.fullDocument.updated_at || null,
     });
   });
 

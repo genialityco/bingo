@@ -17,6 +17,7 @@ import { PlayerBingoPage } from "./pages/playerBingoView/PlayerBingoPage";
 import { OrganizerDashboard } from "./pages/organizerView/OrganizerDashboard";
 import CustomizeBingo from "./pages/customizeBingoView/CustomizeBingo";
 import { BingoControlPanel } from "./pages/bingoControlPanelView/BingoControlPanel";
+import { BingoHistory } from "./pages/historyView/BingoHistory";
 import { BingoAddValue } from "./pages/bingoAddValueView/BingoAddValue";
 import LotteryMachine from "./pages/lotteryMachineView/LotteryMachine";
 
@@ -59,6 +60,7 @@ function App() {
           <Route path="/organizador/plantillas/nueva" element={organizer(<CustomizeBingo isTemplate />)} />
           <Route path="/organizador/plantillas/:bingoId/editar" element={organizer(<CustomizeBingo isTemplate />)} />
           <Route path="/organizador/bingos/:bingoId/editar" element={organizer(<CustomizeBingo />)} />
+          <Route path="/organizador/bingos/:bingoId/historial" element={organizer(<BingoHistory />)} />
           <Route path="/organizador/bingos/:bingoId/jugar" element={organizer(<BingoControlPanel />)} />
 
           {/* Formulario público para aportar valores a un bingo (p. ej. empresas de un evento) */}

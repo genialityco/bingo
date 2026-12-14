@@ -1,5 +1,10 @@
 import Bingo from "../models/bingo";
+import BingoRoundService from "./bingoRound.service";
 const { getCached } = require("../utils/bingoCache");
+const { keepValueIds } = require("../utils/cardValues");
+
+// Si cambia alguno, los jugadores conectados vuelven a pedir el bingo.
+const CONFIG_FIELDS = ["name", "dimensions", "positions_disabled", "bingo_values", "bingo_appearance"];
 
 class BingoServices {
   async createBingo(data) {
@@ -28,7 +33,7 @@ class BingoServices {
   // Estado mínimo que necesita un jugador al conectarse o reconectarse.
   async getBingoState(id) {
     return getCached(`state:${id}`, () =>
-      Bingo.findById(id, { history_of_ballots: 1, bingo_figure: 1 }).lean()
+      Bingo.findById(id, { history_of_ballots: 1, bingo_figure: 1, updated_at: 1 }).lean()
     );
   }
 
@@ -61,6 +66,7 @@ class BingoServices {
       const bingo = await this._findBingoById(bingoId);
       bingo.history_of_ballots.push(ballot);
       await bingo.save();
+      await BingoRoundService.quietly(() => BingoRoundService.recordBallot(bingo, ballot));
       return bingo;
     } catch (error) {
       console.error("Error add ballot to history:", error);
@@ -122,7 +128,20 @@ class BingoServices {
 
   async updateBingo(bingoId, updateData) {
     try {
-      const updatedBingo = await Bingo.findByIdAndUpdate(bingoId, updateData, {
+      const data = { ...updateData };
+      if (Array.isArray(data.bingo_values)) {
+        const old = await Bingo.findById(bingoId, { bingo_values: 1 }).lean();
+        data.bingo_values = keepValueIds(data.bingo_values, old?.bingo_values);
+      }
+      // updated_at es la versión de la configuración: la compara el jugador al reconectarse.
+      delete data.updated_at;
+      if (CONFIG_FIELDS.some((f) => f in data)) data.updated_at = new Date();
+
+      // Reiniciar el bingo termina la partida en curso.
+      if (Array.isArray(data.history_of_ballots) && !data.history_of_ballots.length) {
+        await BingoRoundService.quietly(() => BingoRoundService.close(bingoId));
+      }
+      const updatedBingo = await Bingo.findByIdAndUpdate(bingoId, data, {
         returnDocument: "after",
       });
       return updatedBingo;
@@ -135,6 +154,7 @@ class BingoServices {
   async deleteBingo(id) {
     try {
       const result = await Bingo.findByIdAndDelete(id);
+      await BingoRoundService.quietly(() => BingoRoundService.deleteByBingo(id));
       return result;
     } catch (error) {
       console.error("Error deleting bingo:", error);

@@ -6,6 +6,7 @@ import {
   IconButton,
 } from "@material-tailwind/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import { syncCard } from "../../../utils/cardValues";
 import BingoCardStatic from "../../../components/BingoCard";
 import bingoCardboardService from "../../../services/bingoCardboardService";
 import bingoServices from "../../../services/bingoService";
@@ -20,7 +21,6 @@ export const BingoCardDialog = ({ isOpen, onClose, cardboardCode }) => {
     if (isOpen) {
       const fetchDetails = async () => {
         try {
-          console.log("Buscando detalles del cartón:", cardboardCode);
           // Llamar a la función para buscar los detalles del cartón de bingo
           const details = await bingoCardboardService.findCardboardsByFields(
             {
@@ -38,7 +38,10 @@ export const BingoCardDialog = ({ isOpen, onClose, cardboardCode }) => {
 
           // Actualizar el estado con los detalles obtenidos
           setBingoAppearance(bingoData.bingo_appearance);
-          setCardboardDetails(details.data[0]);
+          setCardboardDetails({
+            ...details.data[0],
+            game_card_values: syncCard(details.data[0].game_card_values, bingoData.bingo_values),
+          });
         } catch (error) {
           console.error("Error al obtener detalles del cartón:", error);
         }
