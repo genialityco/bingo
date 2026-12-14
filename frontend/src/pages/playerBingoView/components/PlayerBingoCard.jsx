@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import CardCodeBadge from "./CardCodeBadge";
 import {
   resolveGridStyle,
   ensureCardFont,
@@ -56,6 +57,70 @@ const FreeCell = ({ cell, appearance, gs, cq }) => {
   );
 };
 
+// Fila de letras encima de las columnas. Cada columna muestra su imagen
+// (appearance.header_images[i]) o, si no tiene, su letra. Con appearance.header_image
+// la fila es una sola franja con esa imagen de fondo y las columnas van encima.
+const HeaderRow = ({ gs, appearance, dimension, gridColsClass, baseCell, font, cq }) => {
+  const images = appearance?.header_images || [];
+  const hasImages = images.slice(0, dimension).some(Boolean);
+  const strip = appearance?.header_image;
+  const showLetters = !strip || appearance?.header_show_letters !== false;
+  // Con imágenes por columna la fila es más alta para que se lean.
+  const height = hasImages ? cq(0.75) : undefined;
+
+  const content = (letter, i) =>
+    images[i] ? (
+      <img src={images[i]} alt={letter || `Columna ${i + 1}`} className="h-full w-full object-contain p-[6%]" />
+    ) : showLetters ? (
+      letter
+    ) : null;
+
+  const letterStyle = {
+    ...font,
+    fontSize: cq(0.4),
+    color: gs.header_text_color,
+    ...textEffectStyle(gs, gs.header_text_color),
+  };
+
+  if (strip) {
+    return (
+      <div
+        className="relative overflow-hidden select-none"
+        style={{ gridColumn: "1 / -1", borderRadius: baseCell.borderRadius }}
+      >
+        <img
+          src={strip}
+          alt=""
+          className="block w-full h-auto object-cover"
+          style={{ minHeight: hasImages ? cq(0.75) : showLetters ? cq(0.55) : undefined }}
+        />
+        <div className={`absolute inset-0 grid ${gridColsClass}`} style={{ gap: gridContainerStyle(gs).gap }}>
+          {headerLetters(gs, dimension).map((letter, i) => (
+            <div key={`h${i}`} className="flex min-h-0 items-center justify-center" style={letterStyle}>
+              {content(letter, i)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return headerLetters(gs, dimension).map((letter, i) => (
+    <div
+      key={`h${i}`}
+      className="flex items-center justify-center overflow-hidden py-1 select-none"
+      style={{
+        ...baseCell,
+        backgroundColor: gs.header_colors[i % gs.header_colors.length],
+        height,
+        ...letterStyle,
+      }}
+    >
+      {content(letter, i)}
+    </div>
+  ));
+};
+
 export const PlayerBingoCard = ({
   bingoCard,
   rows,
@@ -65,6 +130,7 @@ export const PlayerBingoCard = ({
   cardboardCode,
   desktop = false,
   fluid = false,
+  onMoveCode, // editor: permite arrastrar el número del cartón
 }) => {
   const gs = resolveGridStyle(bingoAppearance?.grid_style);
 
@@ -94,7 +160,7 @@ export const PlayerBingoCard = ({
       style={{ containerType: "inline-size" }}
     >
       <div
-        className="rounded-xl overflow-hidden shadow-2xl border border-white/10"
+        className="relative rounded-xl overflow-hidden shadow-2xl border border-white/10"
         style={{
           backgroundColor: bingoAppearance?.background_color || "#1e293b",
           ...(bingoAppearance?.background_image
@@ -129,26 +195,17 @@ export const PlayerBingoCard = ({
         <div className="p-3 md:p-4">
           <div className={`grid ${gridColsClass}`} style={gridContainerStyle(gs)}>
             {/* Fila de letras (B-I-N-G-O), alineada con las columnas */}
-            {gs.header_enabled &&
-              headerLetters(gs, dimension).map((letter, i) => {
-                const bg = gs.header_colors[i % gs.header_colors.length];
-                return (
-                  <div
-                    key={`h${i}`}
-                    className="flex items-center justify-center py-1 select-none"
-                    style={{
-                      ...baseCell,
-                      backgroundColor: bg,
-                      ...font,
-                      fontSize: cq(0.4),
-                      color: gs.header_text_color,
-                      ...textEffectStyle(gs, gs.header_text_color),
-                    }}
-                  >
-                    {letter}
-                  </div>
-                );
-              })}
+            {gs.header_enabled && (
+              <HeaderRow
+                gs={gs}
+                appearance={bingoAppearance}
+                dimension={dimension}
+                gridColsClass={gridColsClass}
+                baseCell={baseCell}
+                font={font}
+                cq={cq}
+              />
+            )}
 
             {bingoCard.map((cell, index) => {
               const isFree = cell.value === "Disabled";
@@ -222,7 +279,8 @@ export const PlayerBingoCard = ({
               className="w-full h-auto"
             />
           )}
-          {/* Cardboard code overlay */}
+          {/* Número del cartón por defecto (sin code_style) */}
+          {!bingoAppearance?.code_style && (
           <div className={`
             ${bingoAppearance?.footer ? "absolute bottom-1 right-2" : "text-right px-3 pb-2"}
             text-[10px] md:text-xs font-bold
@@ -231,7 +289,11 @@ export const PlayerBingoCard = ({
               CARTON # {cardboardCode || "-----"}
             </span>
           </div>
+          )}
         </div>
+        {bingoAppearance?.code_style && (
+          <CardCodeBadge appearance={bingoAppearance} gs={gs} code={cardboardCode} onMove={onMoveCode} />
+        )}
       </div>
     </div>
   );

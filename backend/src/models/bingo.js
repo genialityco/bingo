@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { gridStyleSchema } from "./gridStyle";
+import { codeStyleSchema } from "./codeStyle";
 
 const { Schema, Types } = mongoose;
 
@@ -22,6 +23,19 @@ const bingoAppearanceSchema = new Schema({
   free_cell_image: { type: String, default: null },
   free_cell_text: { type: String, default: null, maxlength: 40 },
   grid_style: { type: gridStyleSchema, default: undefined },
+  // Fila de letras con imágenes: una de fondo para toda la fila y/o una por
+  // columna en lugar de la letra ("" = esa columna muestra su letra).
+  header_image: { type: String, default: null },
+  header_images: {
+    type: [String],
+    default: undefined,
+    validate: { validator: (v) => !v || v.length <= 5, message: "Máximo 5 imágenes" },
+  },
+  // Con imagen de fondo, si las letras se dibujan encima (null = sí).
+  header_show_letters: { type: Boolean, default: null },
+  // Número del cartón: diseño/ubicación e imagen de fondo opcional.
+  code_style: { type: codeStyleSchema, default: undefined },
+  code_image: { type: String, default: null },
   // Pantalla del anfitrión (la que se comparte en la llamada): imagen de fondo
   // y cuánto se oscurece (0-0.9) para que se lea el contenido encima.
   stage_background: { type: String, default: null },

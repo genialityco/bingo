@@ -1,57 +1,14 @@
 import { useContext, useMemo } from "react";
-import { PhotoIcon } from "@heroicons/react/24/outline";
 import { NewBingoContext } from "../../context/NewBingoContext";
-import { sideOf, readImageFile } from "../../editorUtils";
+import { sideOf } from "../../editorUtils";
 import { PlayerBingoCard } from "../../../playerBingoView/components/PlayerBingoCard";
 import { SectionCard, SectionTitle } from "./SectionCard";
 import GridStyleEditor from "./GridStyleEditor";
 import StageBackgroundCard from "./StageBackgroundCard";
+import ImageField from "./ImageField";
+import CodeStyleCard from "./CodeStyleCard";
 
 const PRESET_COLORS = ["#1e293b", "#4f46e5", "#0891b2", "#16a34a", "#ca8a04", "#dc2626", "#db2777", "#7c3aed"];
-
-// Fila para elegir, cambiar o quitar una imagen de la apariencia.
-const ImageField = ({ label, hint, value, onChange, wide = false }) => {
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
-    if (file) onChange(await readImageFile(file));
-    e.target.value = "";
-  };
-
-  return (
-    <div className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
-      <div
-        className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 ${
-          wide ? "h-14 w-28" : "h-14 w-14"
-        }`}
-      >
-        {value ? (
-          <img src={value} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <PhotoIcon className="h-6 w-6 text-gray-300" />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-gray-900">{label}</p>
-        <p className="text-sm text-gray-500">{hint}</p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
-        <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-          {value ? "Cambiar" : "Subir"}
-          <input type="file" accept="image/*" className="hidden" onChange={onFile} />
-        </label>
-        {value && (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="rounded-lg px-2 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50"
-          >
-            Quitar
-          </button>
-        )}
-      </div>
-    </div>
-  );
-};
 
 // Paso 3: cómo se ve el cartón del jugador.
 const AppearanceSection = () => {
@@ -64,6 +21,16 @@ const AppearanceSection = () => {
     updateBingo((prev) => ({
       ...prev,
       bingo_appearance: { ...prev.bingo_appearance, [field]: value },
+    }));
+
+  // Arrastrar el número del cartón en la vista previa.
+  const moveCode = (x, y) =>
+    updateBingo((prev) => ({
+      ...prev,
+      bingo_appearance: {
+        ...prev.bingo_appearance,
+        code_style: { ...prev.bingo_appearance?.code_style, x, y },
+      },
     }));
 
   // Cartón de ejemplo con los valores actuales y un par de casillas marcadas.
@@ -87,7 +54,7 @@ const AppearanceSection = () => {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
       <div className="flex flex-col gap-5">
-        <GridStyleEditor appearance={appearance} side={side} updateBingo={updateBingo} />
+        <GridStyleEditor appearance={appearance} side={side} updateBingo={updateBingo} setField={setField} />
 
         <SectionCard>
           <SectionTitle
@@ -189,6 +156,8 @@ const AppearanceSection = () => {
           </div>
         </SectionCard>
 
+        <CodeStyleCard appearance={appearance} setField={setField} />
+
         <StageBackgroundCard appearance={appearance} setField={setField} />
       </div>
 
@@ -203,7 +172,8 @@ const AppearanceSection = () => {
             cols={side}
             bingoAppearance={appearance}
             onMarkSquare={() => {}}
-            cardboardCode="12345"
+            cardboardCode="K7PQ4M"
+            onMoveCode={moveCode}
           />
         </div>
       </div>

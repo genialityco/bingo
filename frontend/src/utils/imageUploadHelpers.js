@@ -10,6 +10,21 @@ import {
  * @returns {Promise<void>} - Una promesa que se resuelve cuando todas las imágenes han sido subidas.
  */
 export const handleAppearanceImageUploads = async (bingoAppearance) => {
+  // Listas de imágenes (p. ej. header_images): se sube cada elemento en base64.
+  const listPromises = Object.values(bingoAppearance)
+    .filter(Array.isArray)
+    .flatMap((list) =>
+      list.map(async (valor, i) => {
+        if (typeof valor === "string" && isBase64Url(valor)) {
+          try {
+            list[i] = await uploadBase64ImageToFirebase(valor, uuidv4());
+          } catch (error) {
+            console.error("Error al cargar la imagen de la apariencia:", error);
+          }
+        }
+      })
+    );
+
   const appearancePromises = Object.entries(bingoAppearance)
     .map(async ([clave, valor]) => {
       if (typeof valor === "string" && valor.trim() !== "") {
@@ -25,7 +40,7 @@ export const handleAppearanceImageUploads = async (bingoAppearance) => {
       }
     });
 
-  await Promise.all(appearancePromises);
+  await Promise.all([...appearancePromises, ...listPromises]);
 };
 
 /**
