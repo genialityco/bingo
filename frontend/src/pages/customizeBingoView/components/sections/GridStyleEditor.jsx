@@ -1,43 +1,22 @@
 import { useEffect } from "react";
-import { PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { PhotoIcon, PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import {
   CARD_FONTS,
   CARD_PRESETS,
   NUMBER_EFFECTS,
   ensureCardFont,
   fontStyle,
+  headerLetters,
   resolveGridStyle,
   textEffectStyle,
   withOpacity,
 } from "../../../../utils/cardTheme";
+import { readImageFile } from "../../editorUtils";
 import { SectionCard, SectionTitle, Segmented } from "./SectionCard";
+import { ColorInput, Field, Slider } from "./StyleControls";
+import ImageField from "./ImageField";
 
 const MAX_COLORS = 5;
-
-// Etiqueta + control en una fila; con stacked, el control va debajo (controles anchos).
-const Field = ({ label, hint, children, stacked = false }) => (
-  <div
-    className={`flex flex-col gap-3 py-4 first:pt-0 last:pb-0 ${
-      stacked ? "" : "sm:flex-row sm:items-center sm:justify-between"
-    }`}
-  >
-    <div className="min-w-0">
-      <p className="font-semibold text-gray-900">{label}</p>
-      {hint && <p className="text-sm text-gray-500">{hint}</p>}
-    </div>
-    <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>
-  </div>
-);
-
-const ColorInput = ({ value, onChange, label }) => (
-  <input
-    type="color"
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    aria-label={label}
-    className="h-9 w-9 cursor-pointer rounded-lg border border-gray-300 bg-white p-0.5"
-  />
-);
 
 // Lista de 1 a MAX_COLORS colores (números o cabecera).
 const ColorList = ({ colors, onChange, label }) => (
@@ -74,22 +53,53 @@ const ColorList = ({ colors, onChange, label }) => (
   </>
 );
 
-const Slider = ({ value, min, max, step = 1, onChange, unit = "px" }) => (
-  <label className="flex items-center gap-3">
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="w-36 accent-indigo-600"
-    />
-    <span className="w-12 text-right text-sm tabular-nums text-gray-600">
-      {unit === "%" ? `${Math.round(value * 100)}%` : `${value}${unit}`}
-    </span>
-  </label>
-);
+// Una casilla por columna para subir la imagen que reemplaza a su letra.
+// header_images guarda "" en las columnas sin imagen.
+const HeaderColumnImages = ({ images, letters, onChange }) => {
+  const setAt = (i, value) => {
+    const next = Array.from({ length: letters.length }, (_, j) => (j === i ? value : images[j] || ""));
+    onChange(next.some(Boolean) ? next : []);
+  };
+
+  const onFile = (i) => async (e) => {
+    const file = e.target.files?.[0];
+    if (file) setAt(i, await readImageFile(file));
+    e.target.value = "";
+  };
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {letters.map((letter, i) => (
+        <span key={i} className="relative">
+          <label
+            title={images[i] ? "Cambiar imagen" : `Imagen para la columna ${i + 1}`}
+            className="flex h-14 w-14 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 hover:border-gray-400"
+          >
+            {images[i] ? (
+              <img src={images[i]} alt="" className="h-full w-full object-contain" />
+            ) : (
+              <span className="flex flex-col items-center leading-none text-gray-400">
+                <span className="text-lg font-bold">{letter || "–"}</span>
+                <PhotoIcon className="mt-0.5 h-3.5 w-3.5" />
+              </span>
+            )}
+            <input type="file" accept="image/*" className="hidden" onChange={onFile(i)} />
+          </label>
+          {images[i] && (
+            <button
+              type="button"
+              onClick={() => setAt(i, "")}
+              aria-label={`Quitar imagen de la columna ${i + 1}`}
+              className="absolute -right-1.5 -top-1.5 rounded-full bg-gray-700 p-0.5 text-white hover:bg-red-600"
+            >
+              <XMarkIcon className="h-2.5 w-2.5" />
+            </button>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+};
 
 // Muestra en miniatura de un estilo predefinido.
 const PresetThumb = ({ preset }) => {
@@ -140,8 +150,9 @@ const PresetThumb = ({ preset }) => {
 };
 
 // Estilo predefinido + ajustes finos de la cuadrícula y la fila de letras.
-const GridStyleEditor = ({ appearance, side, updateBingo }) => {
+const GridStyleEditor = ({ appearance, side, updateBingo, setField }) => {
   const gs = resolveGridStyle(appearance.grid_style);
+  const showLetters = !appearance.header_image || appearance.header_show_letters !== false;
   const activePreset = appearance.grid_style?.preset || (appearance.grid_style ? "custom" : "classic");
 
   // Las fuentes se cargan para que los botones y la vista previa las muestren.
@@ -281,7 +292,7 @@ const GridStyleEditor = ({ appearance, side, updateBingo }) => {
       <SectionCard>
         <SectionTitle
           title="Fila de letras"
-          hint="Una letra encima de cada columna, como el B-I-N-G-O clásico."
+          hint="Una letra (o imagen) encima de cada columna, como el B-I-N-G-O clásico."
           action={
             <Segmented
               size="sm"
@@ -296,7 +307,7 @@ const GridStyleEditor = ({ appearance, side, updateBingo }) => {
         />
         {gs.header_enabled && (
           <div className="divide-y divide-gray-100">
-            <Field label="Letras" hint={`Una por columna (${side}).`}>
+            <Field label="Letras" hint={`Una por columna (${side}). Las columnas con imagen la muestran en su lugar.`}>
               <input
                 type="text"
                 value={gs.header_text}
@@ -305,12 +316,47 @@ const GridStyleEditor = ({ appearance, side, updateBingo }) => {
                 className="w-32 rounded-lg border border-gray-300 px-3 py-1.5 font-semibold tracking-[0.3em] focus:border-indigo-600 focus:ring-indigo-600"
               />
             </Field>
-            <Field label="Color de fondo" hint="Uno para todas o uno por letra.">
-              <ColorList colors={gs.header_colors} label="Fondo de letra" onChange={(c) => setStyle("header_colors", c)} />
+            <Field
+              label="Imágenes por columna"
+              hint="Opcional: una imagen en lugar de cada letra (por ejemplo logos de patrocinadores)."
+              stacked
+            >
+              <HeaderColumnImages
+                images={appearance.header_images || []}
+                letters={headerLetters(gs, side)}
+                onChange={(list) => setField("header_images", list)}
+              />
             </Field>
-            <Field label="Color de las letras">
-              <ColorInput value={gs.header_text_color} label="Color de las letras" onChange={(c) => setStyle("header_text_color", c)} />
-            </Field>
+            <ImageField
+              label="Imagen de fondo de la fila"
+              hint="Una sola imagen detrás de toda la fila. Se recomienda horizontal."
+              value={appearance.header_image}
+              onChange={(v) => setField("header_image", v)}
+              wide
+            />
+            {appearance.header_image && (
+              <Field label="Letras sobre la imagen" hint="Ocúltalas si tu imagen ya trae las letras.">
+                <Segmented
+                  size="sm"
+                  value={showLetters ? "on" : "off"}
+                  onChange={(v) => setField("header_show_letters", v === "on")}
+                  options={[
+                    { id: "on", label: "Visibles" },
+                    { id: "off", label: "Ocultas" },
+                  ]}
+                />
+              </Field>
+            )}
+            {!appearance.header_image && (
+              <Field label="Color de fondo" hint="Uno para todas o uno por letra.">
+                <ColorList colors={gs.header_colors} label="Fondo de letra" onChange={(c) => setStyle("header_colors", c)} />
+              </Field>
+            )}
+            {showLetters && (
+              <Field label="Color de las letras">
+                <ColorInput value={gs.header_text_color} label="Color de las letras" onChange={(c) => setStyle("header_text_color", c)} />
+              </Field>
+            )}
           </div>
         )}
       </SectionCard>
