@@ -109,13 +109,16 @@ const CustomizeBingo = ({ isTemplate = false }) => {
         navigate("/organizador");
         return;
       }
+      let saved;
       if (isTemplate) {
-        await bingoTemplateServices.updateTemplate(bingoId, payload);
+        saved = await bingoTemplateServices.updateTemplate(bingoId, payload);
       } else {
-        await bingoServices.updateBingo(bingoId, payload, showLoading, hideLoading);
+        saved = await bingoServices.updateBingo(bingoId, payload, showLoading, hideLoading);
       }
       // Quedarse con las URLs subidas para no volver a subir las imágenes.
-      loadBingo({ ...bingo, ...payload });
+      // Y con los _id que el servidor dio a los valores nuevos: sin ellos, el siguiente
+      // guardado crearía otros y los cartones ya repartidos apuntarían a balotas inexistentes.
+      loadBingo({ ...bingo, ...payload, bingo_values: saved?.data?.bingo_values || payload.bingo_values });
       notify("green", "Cambios guardados");
     } catch (error) {
       console.error("Error al guardar el bingo", error);

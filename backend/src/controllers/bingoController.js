@@ -1,4 +1,5 @@
 import BingoServices from "../services/bingo.service";
+import BingoRoundService from "../services/bingoRound.service";
 import Bingo from "../models/bingo";
 import sendResponse from "../utils/sendResponse";
 const customEmitter = require("../utils/eventEmitter");
@@ -199,7 +200,7 @@ class BingoController {
 
     pendingClaims.add(claimKey);
     const bingoId = String(bingo._id);
-    customEmitter.emit("sangBingo", { bingoId, userId, status: "Validando" });
+    customEmitter.emit("sangBingo", { bingoId, userId, status: "Validando", cardboardCode });
 
     // Ganador si cada casilla de la figura está deshabilitada o su balota ya salió.
     // Sin figura configurada nadie puede ganar (antes `[].every` daba true).
@@ -216,6 +217,9 @@ class BingoController {
       });
 
     sendResponse(res, 202, null, "Validando bingo.");
+    BingoRoundService.quietly(() =>
+      BingoRoundService.recordClaim(bingo, { playerName: userId, cardboardCode, winner: esGanador })
+    );
 
     setTimeout(() => {
       pendingClaims.delete(claimKey);

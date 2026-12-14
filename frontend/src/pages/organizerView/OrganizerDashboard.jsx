@@ -6,6 +6,7 @@ import {
   PlayIcon,
   PencilSquareIcon,
   EllipsisVerticalIcon,
+  ClockIcon,
   ClipboardDocumentIcon,
   CheckIcon,
   DocumentDuplicateIcon,
@@ -251,6 +252,7 @@ export const OrganizerDashboard = () => {
 };
 
 function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const drawn = bingo.history_of_ballots?.length || 0;
   const status = bingo.end_time && new Date(bingo.end_time) > new Date(bingo.start_time)
@@ -279,6 +281,12 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
             </button>
           </MenuHandler>
           <MenuList>
+            <MenuItem
+              onClick={() => navigate(`/organizador/bingos/${bingo._id}/historial`)}
+              className="flex items-center gap-2"
+            >
+              <ClockIcon className="h-4 w-4" /> Histórico de partidas
+            </MenuItem>
             <MenuItem onClick={onSaveAsTemplate} className="flex items-center gap-2">
               <DocumentDuplicateIcon className="h-4 w-4" /> Guardar como plantilla
             </MenuItem>

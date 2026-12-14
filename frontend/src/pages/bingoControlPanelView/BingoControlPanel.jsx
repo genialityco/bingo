@@ -7,24 +7,32 @@ import {
   ArrowsPointingInIcon,
   ArrowsPointingOutIcon,
   CheckIcon,
+  ClockIcon,
   LinkIcon,
   MagnifyingGlassIcon,
   PencilSquareIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
 } from "@heroicons/react/24/outline";
 import bingoServices from "../../services/bingoService";
+import bingoCardboardService from "../../services/bingoCardboardService";
 import bingoFigureServices from "../../services/bingoFigureServices";
 import { useLoading } from "../../context/LoadingContext";
 import { stageBackgroundStyle } from "../../utils/stageBackground";
 import { SelectFigure } from "./components/SelectFigure";
 import { DrawStage } from "./components/DrawStage";
+import { useDrawSounds } from "./components/useDrawSounds";
 import { BallotBoard } from "./components/BallotBoard";
-import { ClaimSpotlight, ClaimsList } from "../../components/Bingo/Claims";
+import { ClaimSpotlight, ClaimsList, claimKey } from "../../components/Bingo/Claims";
+import { JoinQr, JoinQrScreen } from "../../components/Bingo/JoinQr";
+import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { BingoCardDialog } from "./components/BingoCardDialog";
 import { BingoCardInputDialog } from "./components/BingoCardInputDialog";
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_SERVER_URL;
 
+const noLoading = () => {};
 const claimsKey = (bingoId) => `bingoClaims:${bingoId}`;
 
 const toClaimStatus = (status) =>
@@ -68,6 +76,9 @@ export const BingoControlPanel = () => {
   const [claims, setClaims] = useState([]);
   const [spotlight, setSpotlight] = useState(null);
   const [viewCode, setViewCode] = useState(null);
+  const [winnerCells, setWinnerCells] = useState(null);
+  const [qrOpen, setQrOpen] = useState(false);
+  const sounds = useDrawSounds();
   const [searchOpen, setSearchOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -111,13 +122,14 @@ export const BingoControlPanel = () => {
       cardboardCode: data.cardboardCode || null,
     };
     setClaims((prev) => {
-      const old = prev.find((c) => c.user === claim.user);
+      const same = (c) => claimKey(c) === claimKey(claim);
+      const old = prev.find(same);
       const merged = { ...claim, cardboardCode: claim.cardboardCode || old?.cardboardCode || null };
-      return saveClaims(old ? prev.map((c) => (c.user === claim.user ? merged : c)) : [...prev, merged]);
+      return saveClaims(old ? prev.map((c) => (same(c) ? merged : c)) : [...prev, merged]);
     });
-    // Un ganador en pantalla no lo tapa el "aún no" de otro jugador.
+    // A un ganador en pantalla solo lo reemplaza otro ganador.
     setSpotlight((prev) =>
-      prev && prev.status === CLAIM.WINNER && prev.user !== claim.user && claim.status === CLAIM.NOT_YET
+      prev && prev.status === CLAIM.WINNER && claim.status !== CLAIM.WINNER
         ? prev
         : claim
     );
@@ -130,6 +142,10 @@ export const BingoControlPanel = () => {
     socket.on("connect", () => socket.emit("joinBingo", { bingoId }));
     socket.on("sangBingo", onSangBingo);
     socket.on("ballotsUpdate", (data) => {
+      // Valores o apariencia editados (p. ej. desde otra pestaña).
+      if (data?.configChanged) {
+        bingoServices.getBingoById(bingoId).then(setBingo).catch(console.error);
+      }
       const next = data?.history_of_ballots;
       if (!Array.isArray(next)) return;
       // Ignorar el eco de nuestra propia balota: mismo historial, sin re-render.
@@ -155,6 +171,26 @@ export const BingoControlPanel = () => {
   }, [values, history]);
   const current = drawnBallots[drawnBallots.length - 1] || null;
 
+  // Cartón del ganador para la celebración; si no se puede cargar, se celebra sin él.
+  const winnerCode = spotlight?.status === CLAIM.WINNER ? spotlight.cardboardCode : null;
+  useEffect(() => {
+    setWinnerCells(null);
+    if (!winnerCode) return;
+    let stale = false;
+    bingoCardboardService
+      .findCardboardsByFields({ bingoId, cardboard_code: winnerCode }, noLoading, noLoading)
+      .then((res) => !stale && setWinnerCells(res?.data?.[0]?.game_card_values || null));
+    return () => {
+      stale = true;
+    };
+  }, [bingoId, winnerCode]);
+  const winnerCard = useMemo(() => {
+    if (!winnerCells) return undefined;
+    const drawn = new Set(history);
+    return syncCard(winnerCells, values).map((c) => ({ ...c, isMarked: drawn.has(String(c._id)) }));
+  }, [winnerCells, values, history]);
+  const figureIndexes = figures.find((f) => f._id === selectedFigure)?.index_to_validate;
+
   const onPick = useCallback(
     async (ballot) => {
       setHistory((prev) => [...prev, ballot._id]);
@@ -170,7 +206,7 @@ export const BingoControlPanel = () => {
   );
 
   const restart = async () => {
-    if (!window.confirm("¿Reiniciar el bingo? Se borran las balotas que han salido y las solicitudes de bingo.")) return;
+    if (!window.confirm("¿Reiniciar el bingo? Empieza una partida nueva; esta queda guardada en el histórico.")) return;
     try {
       await bingoServices.updateBingo(bingoId, { history_of_ballots: [] }, showLoading, hideLoading);
       setHistory([]);
@@ -200,6 +236,9 @@ export const BingoControlPanel = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
   };
+
+  const closeSpotlight = useCallback(() => setSpotlight(null), []);
+  const closeQr = useCallback(() => setQrOpen(false), []);
 
   const viewCardboard = (code) => {
     setSpotlight(null);
@@ -231,15 +270,30 @@ export const BingoControlPanel = () => {
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Código</p>
               <p className="font-mono text-3xl font-black tracking-[0.25em] text-amber-300">{bingo.bingo_code}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              title="Mostrar el QR en grande"
+              aria-label="Mostrar el código QR en grande"
+              className="overflow-hidden rounded-lg transition hover:scale-105"
+            >
+              <JoinQr url={joinUrl} size={64} />
+            </button>
           </div>
         )}
 
         <nav className="flex items-center gap-1">
+          <IconButton label={sounds.muted ? "Activar sonidos del sorteo" : "Silenciar sonidos del sorteo"} onClick={sounds.toggle}>
+            {sounds.muted ? <SpeakerXMarkIcon className="h-5 w-5" /> : <SpeakerWaveIcon className="h-5 w-5" />}
+          </IconButton>
           <IconButton label={copied ? "¡Enlace copiado!" : "Copiar enlace de invitación"} onClick={copyLink}>
             {copied ? <CheckIcon className="h-5 w-5 text-green-400" /> : <LinkIcon className="h-5 w-5" />}
           </IconButton>
           <IconButton label="Buscar un cartón" onClick={() => setSearchOpen(true)}>
             <MagnifyingGlassIcon className="h-5 w-5" />
+          </IconButton>
+          <IconButton as={Link} to={`/organizador/bingos/${bingoId}/historial`} label="Histórico de partidas">
+            <ClockIcon className="h-5 w-5" />
           </IconButton>
           <IconButton label="Reiniciar bingo" onClick={restart}>
             <ArrowPathIcon className="h-5 w-5" />
@@ -271,6 +325,9 @@ export const BingoControlPanel = () => {
             drawnCount={history.length}
             total={values.length}
             onPick={onPick}
+            sounds={sounds}
+            joinUrl={joinUrl}
+            onShowQr={() => setQrOpen(true)}
           />
         </Panel>
 
@@ -313,12 +370,22 @@ export const BingoControlPanel = () => {
         </div>
       </main>
 
-      <ClaimSpotlight claim={spotlight} onClose={() => setSpotlight(null)} onView={viewCardboard} />
+      <ClaimSpotlight
+        claim={spotlight}
+        onClose={closeSpotlight}
+        onView={winnerCard ? undefined : viewCardboard}
+        appearance={bingo?.bingo_appearance}
+        cells={winnerCard}
+        figureIndexes={figureIndexes}
+      />
+      {qrOpen && (
+        <JoinQrScreen url={joinUrl} code={bingo.bingo_code} host={window.location.host} onClose={closeQr} />
+      )}
 
       {viewCode && (
         <BingoCardDialog isOpen={!!viewCode} onClose={() => setViewCode(null)} cardboardCode={viewCode} />
       )}
-      {searchOpen && <BingoCardInputDialog isOpen={searchOpen} onClose={() => setSearchOpen(false)} />}
+      {searchOpen && <BingoCardInputDialog bingoId={bingoId} isOpen={searchOpen} onClose={() => setSearchOpen(false)} />}
     </div>
   );
 };

@@ -130,6 +130,7 @@ export const PlayerBingoCard = ({
   cardboardCode,
   desktop = false,
   fluid = false,
+  highlight, // índices de la figura ganadora: se resaltan y el resto se atenúa
   onMoveCode, // editor: permite arrastrar el número del cartón
 }) => {
   const gs = resolveGridStyle(bingoAppearance?.grid_style);
@@ -210,6 +211,7 @@ export const PlayerBingoCard = ({
             {bingoCard.map((cell, index) => {
               const isFree = cell.value === "Disabled";
               const color = numberColor(gs, index, dimension);
+              const lit = highlight?.includes(index);
               return (
                 <div
                   key={index}
@@ -218,7 +220,13 @@ export const PlayerBingoCard = ({
                     ${isFree ? "pointer-events-none" : "cursor-pointer hover:brightness-95 active:scale-95"}
                     transition-all duration-150
                   `}
-                  style={baseCell}
+                  style={{
+                    ...baseCell,
+                    ...(highlight?.length &&
+                      (lit
+                        ? { boxShadow: `0 0 0 ${cq(0.05)} #fbbf24, 0 0 ${cq(0.2)} ${cq(0.03)} #fbbf24`, zIndex: 1 }
+                        : { opacity: 0.45 })),
+                  }}
                   onClick={() => onMarkSquare(cell, index)}
                 >
                   {isFree ? (

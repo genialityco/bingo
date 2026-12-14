@@ -1,5 +1,6 @@
 import express from "express";
 import BingoController from "../controllers/bingoController";
+import BingoRoundController from "../controllers/bingoRoundController";
 import Bingo from "../models/bingo";
 import {
   requireAuth,
@@ -30,5 +31,9 @@ router.post("/bingos/:id/end", ...owner, BingoController.markGameEnd);
 router.put("/bingos/:id/capacity", ...owner, BingoController.updateBingoCapacity);
 router.put("/bingos/:id", ...owner, stripProtectedFields("bingo_code"), BingoController.updateBingo);
 router.delete("/bingos/:id", ...owner, BingoController.deleteBingo);
+// Histórico de partidas: balotas, cantos de bingo y cartones.
+router.get("/bingos/:id/rounds", ...owner, BingoRoundController.list);
+router.get("/bingos/:id/rounds/:roundId", ...owner, BingoRoundController.detail);
+router.get("/bingos/:id/rounds/:roundId/cards/:code", ...owner, BingoRoundController.card);
 
 export default router;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { JoinQr } from "../../../components/Bingo/JoinQr";
 import { Ball } from "../../../components/Bingo/Ball";
 import { ballColor, isLongText } from "../../../components/Bingo/ballUtils";
 
@@ -50,13 +51,16 @@ const Burst = ({ color, size }) => {
 };
 
 // Escenario principal: balota actual, sorteo animado y últimas balotas.
-export const DrawStage = ({ current, remaining, history, drawnCount, total, onPick }) => {
+export const DrawStage = ({ current, remaining, history, drawnCount, total, onPick, joinUrl, onShowQr, sounds }) => {
   const heroSize = useHeroSize();
   const reduceMotion = useReducedMotion();
   const [phase, setPhase] = useState("idle"); // idle | shuffling
   const [flicker, setFlicker] = useState(null);
   const [revealKey, setRevealKey] = useState(0);
   const timers = useRef([]);
+  // Por ref: silenciar a mitad de un sorteo tiene efecto inmediato.
+  const soundsRef = useRef(sounds);
+  soundsRef.current = sounds;
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -66,14 +70,20 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
     const random = () => remaining[Math.floor(Math.random() * remaining.length)];
     const steps = reduceMotion ? [400] : SHUFFLE_STEPS;
     let elapsed = 0;
-    steps.forEach((ms) => {
+    steps.forEach((ms, i) => {
       elapsed += ms;
-      timers.current.push(setTimeout(() => setFlicker(random()), elapsed));
+      timers.current.push(
+        setTimeout(() => {
+          setFlicker(random());
+          soundsRef.current?.tick(i / steps.length);
+        }, elapsed)
+      );
     });
     timers.current.push(
       setTimeout(async () => {
         const picked = random();
         setFlicker(null);
+        soundsRef.current?.reveal();
         setRevealKey((k) => k + 1);
         setPhase("idle");
         await onPick(picked);
@@ -98,6 +108,8 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
   const shuffling = phase === "shuffling";
   const shown = shuffling ? flicker : current;
   const color = ballColor(shown);
+  // Antes de la primera balota, su lugar lo ocupa el QR para entrar a la sala.
+  const waiting = !shuffling && !current && !!joinUrl;
   const longText = isLongText(shown);
   // Las fichas de texto ocupan más que las balotas: se muestran menos.
   const shownCount = history.some(isLongText) ? 4 : PREVIOUS_SHOWN;
@@ -114,7 +126,7 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
     <div className="flex h-full min-h-0 flex-col items-center justify-between gap-4">
       <div className="flex w-full items-center justify-between text-sm text-white/60">
         <span className="font-semibold uppercase tracking-[0.2em]">
-          {shuffling ? "Sorteando…" : current ? "Balota actual" : "Listos para empezar"}
+          {shuffling ? "Sorteando…" : current ? "Balota actual" : waiting ? "Escanea para entrar" : "Listos para empezar"}
         </span>
         <span className="tabular-nums">
           <span className="text-2xl font-bold text-white">{drawnCount}</span> / {total}
@@ -213,7 +225,19 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
               transition={{ type: "spring", stiffness: 170, damping: 13 }}
             >
               {revealKey > 0 && !reduceMotion && <Burst color={color} size={heroSize} />}
-              <Ball ballot={current} size={heroSize} placeholder="—" />
+              {waiting ? (
+                <button
+                  type="button"
+                  onClick={onShowQr}
+                  title="Mostrar el QR en grande"
+                  aria-label="Mostrar el código QR en grande"
+                  className="block overflow-hidden rounded-3xl shadow-2xl"
+                >
+                  <JoinQr url={joinUrl} size={heroSize} />
+                </button>
+              ) : (
+                <Ball ballot={current} size={heroSize} placeholder="—" />
+              )}
             </motion.div>
           )}
         </AnimatePresence>

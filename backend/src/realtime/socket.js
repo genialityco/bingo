@@ -5,7 +5,8 @@
 // (y al reconectarse) y reciben el estado actual en el ack, sin pedirlo por HTTP.
 //
 // Eventos servidor -> cliente:
-//   ballotsUpdate  { bingoId, history_of_ballots, bingo_figure, figureChanged }
+//   ballotsUpdate  { bingoId, history_of_ballots, bingo_figure, figureChanged, configChanged, updated_at }
+//                  (configChanged: el organizador editó valores, apariencia… hay que volver a pedir el bingo)
 //   sangBingo      { bingoId, userId, status, cardboardCode }
 //   userConnected  { message }  (agrupado, como mucho uno cada JOIN_FLUSH_MS por sala)
 
@@ -39,10 +40,11 @@ export function setupRealtime(io) {
   customEmitter.on("bingoState", (payload) => {
     const pending = pendingState.get(payload.bingoId);
     if (pending) {
-      // Conservar figureChanged si alguno de los cambios agrupados lo tenía.
+      // Conservar figureChanged y configChanged si alguno de los cambios agrupados lo tenía.
       pending.payload = {
         ...payload,
         figureChanged: pending.payload.figureChanged || payload.figureChanged,
+        configChanged: pending.payload.configChanged || payload.configChanged,
       };
       return;
     }
@@ -88,6 +90,7 @@ export function setupRealtime(io) {
           bingoId,
           history_of_ballots: state.history_of_ballots || [],
           bingo_figure: state.bingo_figure ? String(state.bingo_figure) : null,
+          updated_at: state.updated_at || null,
         });
       } catch (err) {
         console.error(`joinBingo ${bingoId}:`, err.message);

@@ -6,11 +6,15 @@ import { Segmented } from "./SectionCard";
 
 const URL_LIKE = /(https?:\/\/|www\.)/i;
 
-const validate = (type, value) => {
+// Balotas del bingo clásico: "B7", "O-70"… (son de tipo número en el catálogo).
+const LETTERED_BALLOT = /^[BINGO]\s*-?\s*\d+$/i;
+
+const validate = (type, value, isBallot = false) => {
   if (!value || !String(value).trim()) {
     return type === "image" ? "Sube una imagen o pega su URL." : "Escribe un valor.";
   }
-  if (type === "default" && !/^\d+$/.test(String(value).trim())) {
+  const text = String(value).trim();
+  if (type === "default" && !/^\d+$/.test(text) && !(isBallot && LETTERED_BALLOT.test(text))) {
     return "Usa solo números (o cambia el tipo a Texto).";
   }
   if (type === "text" && URL_LIKE.test(value)) {
@@ -108,7 +112,7 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
     const finalBallot = sameBallot ? carton : ballot;
     const next = {
       carton: validate(carton.type, carton.value),
-      ballot: sameBallot ? "" : validate(ballot.type, ballot.value),
+      ballot: sameBallot ? "" : validate(ballot.type, ballot.value, true),
     };
     if (
       !next.carton &&

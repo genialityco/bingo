@@ -8,26 +8,37 @@ import {
   Input,
 } from "@material-tailwind/react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import { syncCard } from "../../../utils/cardValues";
 import BingoCardStatic from "../../../components/BingoCard";
 import bingoServices from "../../../services/bingoService";
 import bingoCardboardService from "../../../services/bingoCardboardService";
 
-export const BingoCardInputDialog = ({ isOpen, onClose }) => {
+export const BingoCardInputDialog = ({ isOpen, onClose, bingoId }) => {
   const [cardboardCode, setCardboardCode] = useState("");
   const [cardboardDetails, setCardboardDetails] = useState(null);
   const [bingoAppearance, setBingoAppearance] = useState({});
 
+  const [notFound, setNotFound] = useState(false);
+
   const fetchCardboardDetails = async () => {
+    setNotFound(false);
+    setCardboardDetails(null);
     try {
-      const details = await bingoCardboardService.findCardboardByField(
-        "cardboard_code",
-        cardboardCode
+      const details = await bingoCardboardService.findCardboardsByFields(
+        { bingoId, cardboard_code: cardboardCode.trim().toUpperCase() },
+        () => {},
+        () => {}
       );
-      const bingoData = await bingoServices.getBingoById(details.data.bingoId);
+      const cardboard = details.data[0];
+      const bingoData = await bingoServices.getBingoById(bingoId);
       setBingoAppearance(bingoData.bingo_appearance);
-      setCardboardDetails(details.data);
+      setCardboardDetails({
+        ...cardboard,
+        game_card_values: syncCard(cardboard.game_card_values, bingoData.bingo_values),
+      });
     } catch (error) {
       console.error("Error al obtener detalles del cartón:", error);
+      setNotFound(true);
     }
   };
 
@@ -60,6 +71,7 @@ export const BingoCardInputDialog = ({ isOpen, onClose }) => {
             Buscar
           </Button>
         </div>
+        {notFound && <p className="text-sm text-red-600">No hay un cartón con ese código en esta sala.</p>}
         {cardboardDetails && (
           <BingoCardStatic
             bingoCard={cardboardDetails.game_card_values}

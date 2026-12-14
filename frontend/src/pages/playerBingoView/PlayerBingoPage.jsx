@@ -15,6 +15,7 @@ import bingoCardboardService from "../../services/bingoCardboardService";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
 import { stageBackgroundStyle } from "../../utils/stageBackground";
+import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { ClaimSpotlight } from "../../components/Bingo/Claims";
 import { MessageDialog } from "./components/MessageDialog";
@@ -43,6 +44,10 @@ const SAVE_MARKS_DELAY_MS = 800;
 const PREVIOUS_SHOWN = 5;
 // La validación tarda ~10s en el servidor; pasado esto se vuelve a habilitar el botón.
 const CLAIM_TIMEOUT_MS = 25000;
+// El anuncio de otro ganador se cierra solo para no frenar la partida.
+const OTHER_WINNER_MS = 9000;
+// Al cambiar la configuración, los jugadores vuelven a pedir el bingo repartidos en este lapso.
+const REFRESH_SPREAD_MS = 1500;
 
 const claimStatus = (status) =>
   status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
@@ -60,13 +65,15 @@ export const PlayerBingoPage = () => {
 
   // Estado del juego
   const [bingoConfig, setBingoConfig] = useState(null);
-  const [bingoCard, setBingoCard] = useState("");
+  const [savedCard, setBingoCard] = useState("");
   const [rows, setRows] = useState();
   const [cols, setCols] = useState();
   const [ballotsHistory, setBallotsHistory] = useState([]);
   const [userNickname, setUserNickname] = useState("");
   const [cardboardCode, setCardboardCode] = useState("");
   const [cardboardId, setCardboardId] = useState("");
+  // El cartón guarda una copia de los valores: se muestran (y se cantan) los vigentes.
+  const bingoCard = useMemo(() => syncCard(savedCard, bingoConfig?.bingo_values), [savedCard, bingoConfig]);
 
   // Interfaz
   const [toast, setToast] = useState(null);
@@ -83,6 +90,8 @@ export const PlayerBingoPage = () => {
   const marksTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
   const claimTimerRef = useRef(null);
+  const refreshTimerRef = useRef(null);
+  const triedBallotsRef = useRef(new Set());
 
   const showToast = (message, tone = "info", ms = 3500) => {
     clearTimeout(toastTimerRef.current);
@@ -93,6 +102,7 @@ export const PlayerBingoPage = () => {
     () => () => {
       clearTimeout(toastTimerRef.current);
       clearTimeout(claimTimerRef.current);
+      clearTimeout(refreshTimerRef.current);
     },
     [],
   );
@@ -218,9 +228,9 @@ export const PlayerBingoPage = () => {
     setLogs((prevLogs) => [...prevLogs, message]);
   };
 
-  // Aplica el estado que llega por socket ({ history_of_ballots, figureChanged })
-  // sin volver a descargar el bingo. Solo se pide por HTTP si cambió la figura,
-  // porque su imagen e índices no viajan en el evento.
+  // Aplica el estado que llega por socket ({ history_of_ballots, figureChanged,
+  // configChanged, updated_at }) sin volver a descargar el bingo. Solo se pide por HTTP
+  // si cambió la figura o la configuración (valores, apariencia), que no viajan en el evento.
   const applyBingoState = (state) => {
     if (state.bingoId && state.bingoId !== bingoId) return;
     const history = state.history_of_ballots || [];
@@ -237,6 +247,20 @@ export const PlayerBingoPage = () => {
       resetGame();
     }
 
+    // Al reconectarse, updated_at dice si hubo cambios mientras no estaba. También se pide
+    // si salió una balota desconocida (p. ej. un valor aportado por el formulario público).
+    const known = new Set((bingoConfig?.bingo_values || []).map((v) => String(v._id)));
+    const unknown = history.filter((id) => !known.has(String(id)) && !triedBallotsRef.current.has(String(id)));
+    unknown.forEach((id) => triedBallotsRef.current.add(String(id)));
+    const outdated = state.updated_at && state.updated_at !== bingoConfig?.updated_at;
+    if (!state.figureChanged && (outdated || unknown.length)) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(
+        () => handlersRef.current.refreshBingo(),
+        Math.random() * REFRESH_SPREAD_MS,
+      );
+    }
+
     if (state.figureChanged) {
       refreshBingo();
       showToast("Cambió la figura para ganar.", "info", 5000);
@@ -251,7 +275,8 @@ export const PlayerBingoPage = () => {
 
   const handleSangBingo = (data) => {
     const { userId, status } = data;
-    const isMe = userId === userNickname;
+    // Por cartón y no por nombre: dos jugadores pueden llamarse igual.
+    const isMe = data.cardboardCode ? data.cardboardCode === cardboardCode : userId === userNickname;
     const claim = { user: userId, status: claimStatus(status), cardboardCode: data.cardboardCode, isMe };
 
     if (claim.status === CLAIM.VALIDATING) playSound("validating");
@@ -259,6 +284,7 @@ export const PlayerBingoPage = () => {
     else if (isMe) playSound("noWin");
 
     if (isMe) {
+      if (claim.status === CLAIM.WINNER) navigator.vibrate?.([120, 60, 120, 60, 300]);
       setMyClaimPending(claim.status === CLAIM.VALIDATING);
       setSpotlight(claim);
       addLog(
@@ -275,7 +301,8 @@ export const PlayerBingoPage = () => {
       showToast(`${userId} cantó bingo. Revisando su cartón…`, "warning", 6000);
       addLog(`${userId} cantó bingo.`);
     } else if (claim.status === CLAIM.WINNER) {
-      setSpotlight(claim);
+      // Mi propia celebración no la tapa el anuncio de otro ganador.
+      setSpotlight((prev) => (prev?.isMe ? prev : claim));
       addLog(`¡${userId} ganó el bingo!`);
     } else {
       showToast(`A ${userId} le faltó. ¡Seguimos jugando!`, "info", 4000);
@@ -418,7 +445,19 @@ export const PlayerBingoPage = () => {
 
   // Vuelve a pedir el bingo (p. ej. cuando cambia la figura).
   const refreshBingo = async () => {
-    const response = await bingoServices.getBingoById(bingoId);
+    let response;
+    try {
+      response = await bingoServices.getBingoById(bingoId);
+    } catch (error) {
+      console.error("Error actualizando el bingo:", error);
+      return;
+    }
+    if (Array.isArray(bingoCard)) {
+      const next = syncCard(bingoCard, response.bingo_values);
+      if (next.some((cell, i) => cell.value !== bingoCard[i].value)) {
+        showToast("El anfitrión cambió valores de tu cartón.", "info", 5000);
+      }
+    }
     setBingoConfig(response);
     setBallotsHistory(response.history_of_ballots);
     historyLengthRef.current = response.history_of_ballots.length;
@@ -434,7 +473,7 @@ export const PlayerBingoPage = () => {
     showToast("Tienes un cartón nuevo.", "success", 2000);
   };
 
-  handlersRef.current = { applyBingoState, announcePlayer, addLog, handleSangBingo };
+  handlersRef.current = { applyBingoState, announcePlayer, addLog, handleSangBingo, refreshBingo };
 
   // Balotas que han salido, en orden, con su valor completo.
   const drawnBallots = useMemo(() => {
@@ -552,7 +591,15 @@ export const PlayerBingoPage = () => {
         getExistingCardboard={getExistingCardboard}
       />
       <Toast toast={toast} top={fullscreen.active ? "top-3" : "top-20"} />
-      <ClaimSpotlight claim={spotlight} onClose={closeSpotlight} isMe={spotlight?.isMe} />
+      <ClaimSpotlight
+        claim={spotlight}
+        onClose={closeSpotlight}
+        isMe={spotlight?.isMe}
+        appearance={bingoConfig?.bingo_appearance}
+        cells={spotlight?.isMe && bingoCard ? bingoCard : undefined}
+        figureIndexes={figure?.index_to_validate}
+        winnerMs={spotlight?.isMe ? undefined : OTHER_WINNER_MS}
+      />
 
       <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-rows-[minmax(0,1fr)] gap-4 px-2 pt-2 sm:px-4 sm:pt-3 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-4">
         {/* Columna principal: balota actual + cartón (ocupa todo el alto disponible) */}
