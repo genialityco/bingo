@@ -29,12 +29,12 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
 - Firebase Admin (`src/config/firebase/admin.js`) is built from individual `FIREBASE_*` env vars (`FIREBASE_PRIVATE_KEY` must be set or startup throws).
 - MongoDB must be a replica set (e.g. Atlas): `db.js` opens a change stream on the `bingos` collection.
 - Frontend env: see `frontend/.env.local.example` (`VITE_APP_URL_DEPLOYMENT` is the API base URL, `VITE_SOCKET_SERVER_URL`, `VITE_FIREBASE_*`).
-- Firebase Auth must have the **Anonymous** (players) and **Email/Password** (organizers) providers enabled.
+- Firebase Auth must have the **Anonymous** (players), **Email/Password** and **Google** (organizers) providers enabled, and the frontend domain listed under Authorized domains (Google popup).
 
 ## Architecture
 
 ### Roles and auth
-- **Player**: Firebase anonymous session with a display name (no signup). **Organizer**: email/password account; also the host of their own bingos. An anonymous player who registers is linked (`linkWithCredential`), keeping the same uid and cardboards.
+- **Player**: Firebase anonymous session with a display name (no signup). **Organizer**: email/password or Google account; also the host of their own bingos. An anonymous player who registers is linked (`linkWithCredential`/`linkWithPopup`), keeping the same uid and cardboards.
 - The frontend axios instances (`services/index.js`) attach `Authorization: Bearer <Firebase ID token>`; the backend verifies it in `src/middleware/auth.js` (`optionalAuth`, `requireAuth`, `requireOrganizer`, `requireOwner(Model)`, `stripProtectedFields`).
 - Ownership: `Bingo`, `BingoTemplate` and `BingoFigures` have `creator_id` (Firebase uid, string). Organizers only list/edit/host/delete their own. Templates are own + public catalog (`is_public: true`); figures without `creator_id` are the catalog. The API never accepts `creator_id`/`is_public`/codes from clients — the catalog and ownership migrations are managed with `backend/scripts/owner-tools.js` (`assign <email>`, `publish|unpublish <templateId>`, `catalog`); default templates/figures come from `backend/scripts/seed-catalog.js` (`--figures 3x3` seeds only those figures).
 - Public endpoints: `GET /bingos/:id`, `GET /bingos/search?field=bingo_code` (only that field), `GET /figure`, and `POST /bingos/:id/addBingoValue` (public contribution form; validated and capped in the controller). Cardboards: players only modify their own; the bingo owner can read them; `POST /cardboard/claim` recovers a cardboard by its code. Room and cardboard codes are generated server-side (`utils/codes.js`).
@@ -70,7 +70,7 @@ Frontend (run from `frontend/`, Node 18 per `.nvmrc`):
   - `/balotera` `lotteryMachineView` — 3D ballot machine demo (react-three-fiber, models under `public/models3d/`).
 - Card look: `bingo_appearance` holds the images (banner/background/footer/marker, `free_cell_image`/`free_cell_text`, header row `header_image` strip / `header_images` per column / `header_show_letters` — kept outside `grid_style` so presets don't wipe them, card number badge `code_style`/`code_image`: design plus x/y in %, draggable in the editor preview; absent = old dark label on the footer) plus `grid_style` (fonts, number colors/effects, cells, B-I-N-G-O header row; schema in `backend/src/models/gridStyle.js`). `utils/cardTheme.js` holds the presets (Clásico, Grunge, Neón, Callejero, Retro) and resolves missing fields to "Clásico", so older bingos look the same. `PlayerBingoCard` is the only card renderer (the host's `components/BingoCard.jsx` wraps it).
 - API access goes through `src/services/*`; service functions take `showLoading`/`hideLoading` callbacks from `LoadingContext`.
-- `AuthContext` exposes `user`, `userName`, `isOrganizer`, `playAs(name)`, `registerOrganizer`, `loginOrganizer`, `resetPassword`, `handleLogout`; Firebase errors are translated with `utils/authErrors.js`. Images are uploaded to Firebase Storage (`utils/validationImageExternalUrl.js`, `utils/imageUploadHelpers.js`).
+- `AuthContext` exposes `user`, `userName`, `isOrganizer`, `playAs(name)`, `registerOrganizer`, `loginOrganizer`, `continueWithGoogle`, `resetPassword`, `handleLogout`; Firebase errors are translated with `utils/authErrors.js`. Images are uploaded to Firebase Storage (`utils/validationImageExternalUrl.js`, `utils/imageUploadHelpers.js`).
 
 ## Deployment
 - Frontend: Netlify (`netlify.toml`, base `frontend`, SPA redirect). `VITE_*` (including the backend URL) are set in the Netlify UI, not in `netlify.toml`.
