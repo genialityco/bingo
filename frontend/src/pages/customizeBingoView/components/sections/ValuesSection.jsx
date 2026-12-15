@@ -6,14 +6,33 @@ import {
   ExclamationTriangleIcon,
   CheckCircleIcon,
   MapPinIcon,
+  HashtagIcon,
+  LanguageIcon,
+  PhotoIcon,
 } from "@heroicons/react/24/solid";
 import { NewBingoContext } from "../../context/NewBingoContext";
-import { playableCells, typeLabel } from "../../editorUtils";
+import {
+  BALLOT_KINDS,
+  DEFAULT_BALLOTS,
+  buildBallots,
+  isStandardBallot,
+  playableCells,
+  sideOf,
+  typeLabel,
+} from "../../editorUtils";
 import Pagination from "../../../../components/Pagination";
-import { SectionCard, SectionTitle } from "./SectionCard";
+import { SectionCard, SectionTitle, Segmented } from "./SectionCard";
 import ValueDialog from "./ValueDialog";
 
 const PAGE_SIZE = 20;
+const MAX_BALLOTS = 500;
+
+// Qué se puede hacer en la edición avanzada.
+const ADVANCED_OPTIONS = [
+  { icon: HashtagIcon, title: "Números", text: "Cambia un número o agrega los que quieras." },
+  { icon: LanguageIcon, title: "Texto", text: "Palabras o frases cortas: nombres, productos, lugares…" },
+  { icon: PhotoIcon, title: "Imágenes", text: "Sube una foto o un logo, o pega su enlace." },
+];
 
 const ValuePreview = ({ type, value }) =>
   type === "image" ? (
@@ -22,14 +41,15 @@ const ValuePreview = ({ type, value }) =>
     <span className="truncate font-semibold text-gray-900">{value || "—"}</span>
   );
 
-// Paso 2: los valores del bingo (lo que va en los cartones y en las balotas).
+// Paso 2: las balotas (valores) del bingo (lo que va en los cartones y en las balotas).
 const ValuesSection = () => {
   const { bingo, updateBingo } = useContext(NewBingoContext);
   const values = bingo.bingo_values || [];
   const needed = playableCells(bingo);
 
-  const [from, setFrom] = useState("1");
-  const [to, setTo] = useState("75");
+  const side = sideOf(bingo.dimensions);
+  const [kind, setKind] = useState("bingo");
+  const [amount, setAmount] = useState(String(DEFAULT_BALLOTS[side]));
   const [genMessage, setGenMessage] = useState("");
   const [page, setPage] = useState(0);
   const [dialog, setDialog] = useState({ open: false, index: null });
@@ -41,36 +61,46 @@ const ValuesSection = () => {
 
   const generate = (e) => {
     e.preventDefault();
-    const a = parseInt(from, 10);
-    const b = parseInt(to, 10);
-    if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) {
-      setGenMessage("Revisa el rango: el número final debe ser mayor o igual al inicial.");
+    const total = Number(amount);
+    const min = kind === "bingo" ? side * side : 1;
+    if (!Number.isInteger(total) || total < min || total > MAX_BALLOTS) {
+      setGenMessage(`Escribe una cantidad entre ${min} y ${MAX_BALLOTS}.`);
       return;
     }
-    if (b - a + 1 > 500) {
-      setGenMessage("Máximo 500 números por vez.");
-      return;
-    }
-    const existing = new Set(values.map((v) => String(v.carton_value)));
-    const added = [];
-    for (let n = a; n <= b; n++) {
-      const value = String(n);
-      if (existing.has(value)) continue;
-      added.push({
-        carton_value: value,
-        carton_type: "default",
-        ballot_value: value,
-        ballot_type: "default",
-        positions: [],
-      });
-    }
-    const skipped = b - a + 1 - added.length;
-    if (added.length) {
-      updateBingo((prev) => ({ ...prev, bingo_values: [...prev.bingo_values, ...added] }));
-    }
-    setGenMessage(
-      `Se agregaron ${added.length} números${skipped ? ` (${skipped} ya existían)` : ""}.`
-    );
+
+    const isExtra = (v) => isStandardBallot(v) && Number(v.carton_value) > total;
+    const extras = values.filter(isExtra).length;
+    const dropExtras =
+      extras > 0 &&
+      window.confirm(`Ya tienes ${extras} balotas con números mayores a ${total}. ¿Quitarlas?`);
+    const list = dropExtras ? values.filter((v) => !isExtra(v)) : [...values];
+
+    // Las que ya existen conservan su _id y solo cambian de tipo; las personalizadas no se tocan.
+    const indexByValue = new Map(list.map((v, i) => [String(v.carton_value), i]));
+    let added = 0;
+    let changed = 0;
+    buildBallots(kind, total, side, disabledPositions).forEach((ball) => {
+      const index = indexByValue.get(ball.carton_value);
+      if (index === undefined) {
+        list.push(ball);
+        added++;
+        return;
+      }
+      const old = list[index];
+      const sameKind =
+        old.ballot_value === ball.ballot_value && (kind !== "bingo" || String(old.positions) === String(ball.positions));
+      if (!isStandardBallot(old) || sameKind) return;
+      list[index] = { ...old, ballot_value: ball.ballot_value, positions: ball.positions };
+      changed++;
+    });
+
+    if (added || changed || dropExtras) updateBingo((prev) => ({ ...prev, bingo_values: list }));
+    const done = [
+      added && `${added} agregadas`,
+      changed && `${changed} actualizadas`,
+      dropExtras && `${extras} quitadas`,
+    ].filter(Boolean);
+    setGenMessage(done.length ? `Balotas: ${done.join(", ")}.` : "Esas balotas ya estaban agregadas.");
   };
 
   const saveValue = (value) => {
@@ -90,7 +120,7 @@ const ValuesSection = () => {
     }));
 
   const removeAll = () => {
-    if (window.confirm(`¿Quitar los ${values.length} valores?`)) {
+    if (window.confirm(`¿Quitar las ${values.length} balotas?`)) {
       updateBingo((prev) => ({ ...prev, bingo_values: [] }));
       setPage(0);
     }
@@ -116,37 +146,34 @@ const ValuesSection = () => {
           <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 shrink-0" />
         )}
         <p>
-          Tienes <strong>{values.length}</strong> {values.length === 1 ? "valor" : "valores"}. Cada
+          Tienes <strong>{values.length}</strong> {values.length === 1 ? "balota" : "balotas"}. Cada
           cartón tiene <strong>{needed}</strong> casillas con valor
           {enough
             ? values.length > needed
               ? ", así que los cartones saldrán distintos entre sí."
-              : "; con exactamente esa cantidad todos los cartones tendrán los mismos valores. Agrega más para que varíen."
+              : "; con exactamente esa cantidad todos los cartones tendrán las mismas balotas. Agrega más para que varíen."
             : `: agrega al menos ${needed - values.length} más para que no queden casillas vacías.`}
         </p>
       </div>
 
       <SectionCard>
         <SectionTitle
-          title="Agregar números"
-          hint="La forma rápida para un bingo clásico: crea un valor por cada número del rango."
+          title="Agregar balotas"
+          hint={`La forma rápida de armar el juego. Para un cartón de ${side}x${side} recomendamos ${DEFAULT_BALLOTS[side]} balotas.`}
         />
-        <form onSubmit={generate} className="flex flex-wrap items-end gap-3">
+        <form onSubmit={generate} className="flex flex-wrap items-end gap-4">
+          <div className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+            Tipo de balotas
+            <Segmented options={BALLOT_KINDS} value={kind} onChange={setKind} />
+          </div>
           <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-            Desde
+            Cantidad
             <input
               type="number"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="w-28 rounded-xl border border-gray-300 px-3 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-            Hasta
-            <input
-              type="number"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
+              min="1"
+              max={MAX_BALLOTS}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
               className="w-28 rounded-xl border border-gray-300 px-3 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
             />
           </label>
@@ -154,16 +181,21 @@ const ValuesSection = () => {
             type="submit"
             className="rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
           >
-            Agregar números
+            Agregar balotas
           </button>
         </form>
+        <p className="mt-3 text-sm text-gray-500">
+          {kind === "bingo"
+            ? `Cada balota lleva la letra de su columna (${[..."BINGO"].slice(0, side).join(", ")}) y su número solo sale en esa columna del cartón.`
+            : "Balotas solo con el número, que puede salir en cualquier casilla del cartón."}
+        </p>
         {genMessage && <p className="mt-2 text-sm text-gray-600">{genMessage}</p>}
       </SectionCard>
 
       <SectionCard>
         <SectionTitle
-          title={`Valores (${values.length})`}
-          hint="Cada valor es una casilla posible del cartón y una balota del sorteo. Pueden ser números, palabras o imágenes."
+          title="Edición de balotas avanzada"
+          hint="Personaliza balota por balota. Cada una es también una casilla posible del cartón."
           action={
             <div className="flex flex-wrap gap-2">
               {values.length > 0 && (
@@ -180,15 +212,34 @@ const ValuesSection = () => {
                 onClick={() => setDialog({ open: true, index: null })}
                 className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
               >
-                <PlusIcon className="h-4 w-4" /> Valor personalizado
+                <PlusIcon className="h-4 w-4" /> Balota personalizada
               </button>
             </div>
           }
         />
 
+        <div className="mb-5 rounded-xl bg-gray-50 p-4">
+          <ul className="grid gap-4 sm:grid-cols-3">
+            {ADVANCED_OPTIONS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-2.5">
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                <div className="text-sm">
+                  <p className="font-semibold text-gray-900">{title}</p>
+                  <p className="text-gray-600">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-sm text-gray-600">
+            Usa «Balota personalizada» para crear una nueva o el lápiz para editar una de la lista. También puedes
+            mostrar algo distinto en la balota y en el cartón (por ejemplo, una pista y su respuesta) y elegir en qué
+            casillas puede caer.
+          </p>
+        </div>
+
         {values.length === 0 ? (
           <div className="rounded-xl border-2 border-dashed border-gray-200 px-6 py-10 text-center text-sm text-gray-500">
-            Aún no hay valores. Agrega un rango de números o crea valores personalizados.
+            Aún no hay balotas. Agrégalas arriba o crea una personalizada.
           </div>
         ) : (
           <>
@@ -233,7 +284,7 @@ const ValuesSection = () => {
                         type="button"
                         onClick={() => setDialog({ open: true, index })}
                         className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
-                        aria-label="Editar valor"
+                        aria-label="Editar balota"
                       >
                         <PencilSquareIcon className="h-4 w-4" />
                       </button>
@@ -241,7 +292,7 @@ const ValuesSection = () => {
                         type="button"
                         onClick={() => removeValue(index)}
                         className="rounded-lg p-2 text-red-500 hover:bg-red-50"
-                        aria-label="Quitar valor"
+                        aria-label="Quitar balota"
                       >
                         <TrashIcon className="h-4 w-4" />
                       </button>

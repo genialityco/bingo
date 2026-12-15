@@ -47,9 +47,9 @@ const CustomizeBingo = ({ isTemplate = false }) => {
   const [nameError, setNameError] = useState("");
   const [toast, setToast] = useState(null);
 
-  const notify = (color, message) => {
+  const notify = (color, message, ms = 3000) => {
     setToast({ color, message });
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => setToast(null), ms);
   };
 
   useEffect(() => {
@@ -119,7 +119,14 @@ const CustomizeBingo = ({ isTemplate = false }) => {
       // Y con los _id que el servidor dio a los valores nuevos: sin ellos, el siguiente
       // guardado crearía otros y los cartones ya repartidos apuntarían a balotas inexistentes.
       loadBingo({ ...bingo, ...payload, bingo_values: saved?.data?.bingo_values || payload.bingo_values });
-      notify("green", "Cambios guardados");
+      const playing = !isTemplate && saved?.data?.history_of_ballots?.length > 0;
+      notify(
+        "green",
+        playing
+          ? "Cambios guardados. Si cambiaste el cartón o las balotas, los jugadores recibirán cartones nuevos al reiniciar el bingo."
+          : "Cambios guardados",
+        playing ? 7000 : undefined
+      );
     } catch (error) {
       console.error("Error al guardar el bingo", error);
       notify("red", "No se pudieron guardar los cambios. Intenta de nuevo.");
@@ -160,8 +167,8 @@ const CustomizeBingo = ({ isTemplate = false }) => {
     },
     {
       id: "valores",
-      label: "Valores y balotas",
-      summary: `${values} ${values === 1 ? "valor" : "valores"}`,
+      label: "Balotas",
+      summary: `${values} ${values === 1 ? "balota" : "balotas"}`,
       icon: HashtagIcon,
       warn: missingValues,
     },

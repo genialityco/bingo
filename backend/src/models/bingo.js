@@ -135,6 +135,9 @@ const bingoSchema = new Schema({
     default: true,
   },
 
+  // Última vez que se repartieron cartones nuevos: los jugadores la comparan con la suya.
+  cards_updated_at: { type: Date, default: null },
+
   // Metadatos
   updated_at: { type: Date, default: Date.now },
   created_at: { type: Date, default: Date.now },

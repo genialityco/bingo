@@ -2,6 +2,7 @@
 //
 // Uso (desde backend/, con el .env configurado):
 //   node scripts/seed-catalog.js <correo-del-organizador>
+//   node scripts/seed-catalog.js --figures [formato]   solo figuras (p. ej. --figures 3x3)
 //
 // - Las plantillas quedan a nombre de ese organizador (puede editarlas) y en el
 //   catálogo público (is_public: true), visibles para todos los organizadores.
@@ -133,6 +134,17 @@ function figuresFor(size) {
       ["Línea central vertical", range(size).map((r) => r * size + mid)]
     );
   }
+  if (size === 3) {
+    list.push(
+      ["Línea superior", [0, 1, 2]],
+      ["Línea inferior", [6, 7, 8]],
+      ["Diagonal", [0, 4, 8]],
+      ["Cruz", [1, 3, 4, 5, 7]],
+      ["Letra T", [0, 1, 2, 4, 7]],
+      ["Letra L", [0, 3, 6, 7, 8]],
+      ["Letra U", [0, 2, 3, 5, 6, 7, 8]]
+    );
+  }
   return list.map(([title, indices]) => ({
     title: `${title} ${size}x${size}`,
     format: `${size}x${size}`,
@@ -143,7 +155,32 @@ function figuresFor(size) {
   }));
 }
 
+const FIGURES = [5, 4, 3].flatMap(figuresFor);
+
 // ---------- Ejecución ----------
+
+async function seedFigures(figures) {
+  console.log("Figuras del catálogo:");
+  for (const f of figures) {
+    const result = await BingoFigure.updateOne(
+      { title: f.title, format: f.format, creator_id: null },
+      { $set: { ...f, updated_at: new Date() } },
+      { upsert: true }
+    );
+    console.log(`  ${result.upsertedCount ? "creada     " : "actualizada"}  ${f.title}  [${f.index_to_validate.join(",")}]`);
+  }
+}
+
+async function figuresOnly(format) {
+  const figures = format ? FIGURES.filter((f) => f.format === format) : FIGURES;
+  if (!figures.length) throw new Error(`No hay figuras para el formato ${format}.`);
+  await mongoose.connect(process.env.DB_URI);
+  try {
+    await seedFigures(figures);
+  } finally {
+    await mongoose.disconnect();
+  }
+}
 
 // --dry: genera y valida contra los modelos sin conectarse a la base de datos.
 async function dryRun() {
@@ -159,7 +196,7 @@ async function dryRun() {
         `${err ? ` — ${err.message}` : ""}`
     );
   }
-  for (const f of [...figuresFor(5), ...figuresFor(4)]) {
+  for (const f of FIGURES) {
     const err = await new BingoFigure(f).validate().catch((e) => e);
     console.log(`${err ? "INVÁLIDA" : "ok"}  ${f.title}: [${f.index_to_validate.join(",")}]`);
   }
@@ -167,9 +204,10 @@ async function dryRun() {
 
 async function main() {
   if (process.argv.includes("--dry")) return dryRun();
+  if (process.argv[2] === "--figures") return figuresOnly(process.argv[3]);
   const email = process.argv[2];
   if (!email) {
-    console.log("Uso: node scripts/seed-catalog.js <correo-del-organizador> | --dry");
+    console.log("Uso: node scripts/seed-catalog.js <correo-del-organizador> | --figures [formato] | --dry");
     process.exit(1);
   }
   const user = await auth.getUserByEmail(email);
@@ -191,15 +229,7 @@ async function main() {
       }
     }
 
-    console.log("Figuras del catálogo:");
-    for (const f of [...figuresFor(5), ...figuresFor(4)]) {
-      const result = await BingoFigure.updateOne(
-        { title: f.title, format: f.format, creator_id: null },
-        { $set: { ...f, updated_at: new Date() } },
-        { upsert: true }
-      );
-      console.log(`  ${result.upsertedCount ? "creada     " : "actualizada"}  ${f.title}  [${f.index_to_validate.join(",")}]`);
-    }
+    await seedFigures(FIGURES);
   } finally {
     await mongoose.disconnect();
   }

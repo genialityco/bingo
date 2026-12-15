@@ -5,10 +5,13 @@
 // (y al reconectarse) y reciben el estado actual en el ack, sin pedirlo por HTTP.
 //
 // Eventos servidor -> cliente:
-//   ballotsUpdate  { bingoId, history_of_ballots, bingo_figure, figureChanged, configChanged, updated_at }
-//                  (configChanged: el organizador editó valores, apariencia… hay que volver a pedir el bingo)
+//   ballotsUpdate  { bingoId, history_of_ballots, bingo_figure, figureChanged, configChanged, updated_at, cards_updated_at }
+//                  (configChanged: el organizador editó valores, apariencia… hay que volver a pedir el bingo;
+//                  cards_updated_at distinto al del jugador: tiene un cartón nuevo, hay que volver a pedirlo)
 //   sangBingo      { bingoId, userId, status, cardboardCode }
 //   userConnected  { message }  (agrupado, como mucho uno cada JOIN_FLUSH_MS por sala)
+//   playersCount   { bingoId, count }  (jugadores conectados; mismo ritmo, solo si hubo entradas o salidas)
+//                  El ack de joinBingo también lo trae en `players`.
 
 const { Types } = require("mongoose");
 const customEmitter = require("../utils/eventEmitter");
@@ -33,9 +36,21 @@ function joinMessage(names) {
   return `${names.slice(0, MAX_NAMES_SHOWN - 1).join(", ")} y ${rest} más se han conectado`;
 }
 
+// Jugadores conectados a la sala. Solo cuentan los que se anunciaron (el anfitrión no),
+// y una vez cada uno aunque tengan dos pestañas o una conexión vieja sin cerrar.
+function countPlayers(io, bingoId) {
+  const players = new Set();
+  for (const id of io.sockets.adapter.rooms.get(room(bingoId)) || []) {
+    const data = io.sockets.sockets.get(id)?.data;
+    if (data?.announced) players.add(data.playerId || id);
+  }
+  return players.size;
+}
+
 export function setupRealtime(io) {
   const pendingState = new Map(); // bingoId -> { payload, timer }
   const pendingJoins = new Map(); // bingoId -> [names]
+  const changedRooms = new Set(); // bingoIds con entradas o salidas sin avisar
 
   customEmitter.on("bingoState", (payload) => {
     const pending = pendingState.get(payload.bingoId);
@@ -66,6 +81,10 @@ export function setupRealtime(io) {
       io.to(room(bingoId)).emit("userConnected", { message: joinMessage(names) });
     }
     pendingJoins.clear();
+    for (const bingoId of changedRooms) {
+      io.to(room(bingoId)).emit("playersCount", { bingoId, count: countPlayers(io, bingoId) });
+    }
+    changedRooms.clear();
   }, JOIN_FLUSH_MS).unref();
 
   io.on("connection", (socket) => {
@@ -80,6 +99,9 @@ export function setupRealtime(io) {
         if (r.startsWith("bingo:") && r !== room(bingoId)) socket.leave(r);
       }
       socket.join(room(bingoId));
+      if (socket.data.announced && socket.data.bingoId !== bingoId) {
+        changedRooms.add(socket.data.bingoId).add(bingoId);
+      }
       socket.data.bingoId = bingoId;
 
       try {
@@ -91,6 +113,8 @@ export function setupRealtime(io) {
           history_of_ballots: state.history_of_ballots || [],
           bingo_figure: state.bingo_figure ? String(state.bingo_figure) : null,
           updated_at: state.updated_at || null,
+          cards_updated_at: state.cards_updated_at || null,
+          players: countPlayers(io, bingoId),
         });
       } catch (err) {
         console.error(`joinBingo ${bingoId}:`, err.message);
@@ -104,10 +128,16 @@ export function setupRealtime(io) {
       const name = data && typeof data.playerName === "string" ? data.playerName.trim() : "";
       if (!bingoId || !name || socket.data.announced) return;
       socket.data.announced = true;
+      if (typeof data.playerId === "string") socket.data.playerId = data.playerId.slice(0, 128);
+      changedRooms.add(bingoId);
 
       const names = pendingJoins.get(bingoId) || [];
       names.push(name.slice(0, 40));
       pendingJoins.set(bingoId, names);
+    });
+
+    socket.on("disconnect", () => {
+      if (socket.data.announced) changedRooms.add(socket.data.bingoId);
     });
 
     socket.on("error", (err) => {

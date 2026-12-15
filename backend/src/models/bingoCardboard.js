@@ -20,6 +20,11 @@ const bingoCardboardSchema = new mongoose.Schema({
     required: true,
   },
   userId: { type: String, required: true },
+  // Distribución del bingo con la que se generó (utils/cardLayout.js).
+  layout_key: { type: String, default: null },
+  // Sube cada vez que el servidor reemplaza el cartón: así no se guardan encima las
+  // marcas que un jugador tenía pendientes del cartón anterior.
+  card_version: { type: Number, default: 0 },
   updated_at: { type: Date, default: Date.now },
   created_at: { type: Date, default: Date.now },
 });

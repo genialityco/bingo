@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-// Sonidos del sorteo, generados con Web Audio: no hay archivos que descargar y
-// cada golpe suena justo con su cambio de balota.
+// Sonidos del anfitrión. Los del sorteo se generan con Web Audio: no hay archivos que
+// descargar y cada golpe suena justo con su cambio de balota. El de victoria es el
+// mismo audio que oyen los jugadores.
+const WINNER_AUDIO = "/audios/winner.mp3";
 
 const MUTED_KEY = "drawSoundsMuted";
 
@@ -27,11 +29,11 @@ const tone = (ctx, out, { type = "sine", from, to = from, at, length, volume }) 
   osc.stop(at + length + 0.02);
 };
 
-// Balotas chocando. progress (0 a 1): el golpe se hace más grave y marcado al frenar.
+// Balotas chocando, de fondo y suave. progress (0 a 1): el golpe se hace más grave y marcado al frenar.
 export const playTick = (ctx, out, at, progress) => {
   const pitch = (1150 - 500 * progress) * (0.92 + Math.random() * 0.16);
-  tone(ctx, out, { type: "triangle", from: pitch, to: pitch * 0.45, at, length: 0.06, volume: 0.22 + 0.2 * progress });
-  tone(ctx, out, { from: 210, to: 90, at, length: 0.05, volume: 0.15 });
+  tone(ctx, out, { type: "triangle", from: pitch, to: pitch * 0.45, at, length: 0.06, volume: 0.07 + 0.06 * progress });
+  tone(ctx, out, { from: 210, to: 90, at, length: 0.05, volume: 0.04 });
 };
 
 // Balota revelada: golpe grave y campanas ascendentes (do mayor).
@@ -48,6 +50,7 @@ export const playReveal = (ctx, out, at) => {
 export const useDrawSounds = () => {
   const [muted, setMuted] = useState(readMuted);
   const ctxRef = useRef(null);
+  const winnerRef = useRef(null);
 
   // Se crea al sacar la primera balota: el navegador exige un clic o tecla antes de sonar.
   const play = useCallback(
@@ -65,8 +68,22 @@ export const useDrawSounds = () => {
     [muted]
   );
 
+  const playWinner = useCallback(() => {
+    if (muted) return;
+    const audio = (winnerRef.current ||= new Audio(WINNER_AUDIO));
+    audio.currentTime = 0;
+    // El navegador puede bloquearlo si el anfitrión aún no ha tocado la página.
+    audio.play().catch(() => {});
+  }, [muted]);
+
+  // Silenciar corta también la victoria que esté sonando.
+  useEffect(() => {
+    if (muted) winnerRef.current?.pause();
+  }, [muted]);
+
   useEffect(
     () => () => {
+      winnerRef.current?.pause();
       ctxRef.current?.close().catch(() => {});
       ctxRef.current = null;
     },
@@ -90,7 +107,8 @@ export const useDrawSounds = () => {
       toggle,
       tick: (progress) => play(playTick, progress),
       reveal: () => play(playReveal),
+      winner: playWinner,
     }),
-    [muted, toggle, play]
+    [muted, toggle, play, playWinner]
   );
 };
