@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase-config";
 import {
+  continueWithGoogle,
   loginAsPlayer,
   loginOrganizer,
   logout,
@@ -13,7 +14,7 @@ export const AuthContext = createContext();
 
 // Dos tipos de sesión:
 // - Jugador: anónima, solo con nombre (user.isAnonymous).
-// - Organizador: cuenta con correo y contraseña (isOrganizer).
+// - Organizador: cuenta con correo y contraseña o con Google (isOrganizer).
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [userName, setUserName] = useState(null);
@@ -44,6 +45,7 @@ export const AuthProvider = ({ children }) => {
     registerOrganizer: async (name, email, password) =>
       sync(await registerOrganizer(name, email, password)),
     loginOrganizer: async (email, password) => sync(await loginOrganizer(email, password)),
+    continueWithGoogle: async () => sync(await continueWithGoogle()),
     resetPassword,
     handleLogout: async () => {
       await logout();
