@@ -11,7 +11,8 @@ const { DB_URI } = process.env;
 
 // Campos de un bingo que les importan a los jugadores en tiempo real.
 // updated_at cambia cuando el organizador edita la configuración (valores, apariencia…).
-const LIVE_FIELDS = ["history_of_ballots", "bingo_figure", "updated_at"];
+// cards_updated_at cambia cuando se reparten cartones nuevos.
+const LIVE_FIELDS = ["history_of_ballots", "bingo_figure", "updated_at", "cards_updated_at"];
 
 function touchesLiveFields(change) {
   if (change.operationType !== "update") return true; // replace/insert: documento completo
@@ -52,6 +53,7 @@ function watchBingos() {
           "fullDocument.history_of_ballots": 1,
           "fullDocument.bingo_figure": 1,
           "fullDocument.updated_at": 1,
+          "fullDocument.cards_updated_at": 1,
         },
       },
     ],
@@ -74,6 +76,7 @@ function watchBingos() {
       figureChanged: figureChanged(change),
       configChanged: configChanged(change),
       updated_at: change.fullDocument.updated_at || null,
+      cards_updated_at: change.fullDocument.cards_updated_at || null,
     });
   });
 

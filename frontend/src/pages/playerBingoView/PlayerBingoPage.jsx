@@ -49,6 +49,8 @@ const OTHER_WINNER_MS = 9000;
 // Al cambiar la configuración, los jugadores vuelven a pedir el bingo repartidos en este lapso.
 const REFRESH_SPREAD_MS = 1500;
 
+const noLoading = () => {};
+
 const claimStatus = (status) =>
   status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
 
@@ -66,20 +68,22 @@ export const PlayerBingoPage = () => {
   // Estado del juego
   const [bingoConfig, setBingoConfig] = useState(null);
   const [savedCard, setBingoCard] = useState("");
-  const [rows, setRows] = useState();
-  const [cols, setCols] = useState();
   const [ballotsHistory, setBallotsHistory] = useState([]);
   const [userNickname, setUserNickname] = useState("");
   const [cardboardCode, setCardboardCode] = useState("");
   const [cardboardId, setCardboardId] = useState("");
   // El cartón guarda una copia de los valores: se muestran (y se cantan) los vigentes.
   const bingoCard = useMemo(() => syncCard(savedCard, bingoConfig?.bingo_values), [savedCard, bingoConfig]);
+  // Tamaño configurado. El del cartón puede ser otro hasta que el anfitrión reinicie.
+  const [rows, cols] = (bingoConfig?.dimensions || "5x5").split("x").map(Number);
+  const cardSide = bingoCard?.length ? Math.sqrt(bingoCard.length) : rows;
 
   // Interfaz
   const [toast, setToast] = useState(null);
   const [spotlight, setSpotlight] = useState(null);
   const [myClaimPending, setMyClaimPending] = useState(false);
   const [logs, setLogs] = useState([]);
+  const [players, setPlayers] = useState(null); // jugadores conectados
 
   const socketRef = useRef(null);
   // Los listeners del socket se registran una vez; leen los handlers más
@@ -92,6 +96,9 @@ export const PlayerBingoPage = () => {
   const claimTimerRef = useRef(null);
   const refreshTimerRef = useRef(null);
   const triedBallotsRef = useRef(new Set());
+  const cardTimerRef = useRef(null);
+  const cardVersionRef = useRef(0); // versión de mi cartón (card_version)
+  const cardsUpdatedRef = useRef(null); // cards_updated_at del bingo que ya tengo aplicado
 
   const showToast = (message, tone = "info", ms = 3500) => {
     clearTimeout(toastTimerRef.current);
@@ -103,6 +110,7 @@ export const PlayerBingoPage = () => {
       clearTimeout(toastTimerRef.current);
       clearTimeout(claimTimerRef.current);
       clearTimeout(refreshTimerRef.current);
+      clearTimeout(cardTimerRef.current);
     },
     [],
   );
@@ -120,11 +128,9 @@ export const PlayerBingoPage = () => {
       return;
     }
     const bingo = response.data;
-    const [rows, cols] = bingo.dimensions.split("x").map(Number);
+    cardsUpdatedRef.current = bingo.cards_updated_at || null;
     setBingoId(bingo._id);
     setBingoConfig(bingo);
-    setRows(rows);
-    setCols(cols);
 
     const history = bingo.history_of_ballots || [];
     historyLengthRef.current = history.length;
@@ -150,11 +156,15 @@ export const PlayerBingoPage = () => {
 
     socket.on("connect", () => {
       socket.emit("joinBingo", { bingoId }, (state) => {
-        if (state?.ok) handlersRef.current.applyBingoState(state);
+        if (state?.ok) {
+          handlersRef.current.applyBingoState(state);
+          setPlayers(state.players ?? null);
+        }
         handlersRef.current.announcePlayer();
       });
     });
     socket.on("userConnected", (data) => handlersRef.current.addLog(data.message));
+    socket.on("playersCount", (data) => setPlayers(data.count));
     socket.on("ballotsUpdate", (state) => handlersRef.current.applyBingoState(state));
     socket.on("sangBingo", (data) => handlersRef.current.handleSangBingo(data));
 
@@ -184,6 +194,7 @@ export const PlayerBingoPage = () => {
     setUserNickname(cardboard.playerName);
     setCardboardCode(cardboard.cardboard_code);
     setCardboardId(cardboard._id);
+    cardVersionRef.current = cardboard.card_version || 0;
     setBingoCard(cardboard.game_card_values);
     showToast(message, "success", 2000);
   };
@@ -261,15 +272,47 @@ export const PlayerBingoPage = () => {
       );
     }
 
+    // El anfitrión cambió el juego y el servidor repartió cartones nuevos.
+    if ((state.cards_updated_at || null) !== cardsUpdatedRef.current) {
+      clearTimeout(cardTimerRef.current);
+      cardTimerRef.current = setTimeout(
+        () => handlersRef.current.reloadCard(state.cards_updated_at || null),
+        Math.random() * REFRESH_SPREAD_MS,
+      );
+    }
+
     if (state.figureChanged) {
       refreshBingo();
       showToast("Cambió la figura para ganar.", "info", 5000);
     }
   };
 
+  // Pide el bingo y mi cartón, que el servidor pudo reemplazar.
+  const reloadCard = async (cardsUpdatedAt = cardsUpdatedRef.current) => {
+    try {
+      const [bingo, card] = await Promise.all([
+        bingoServices.getBingoById(bingoId),
+        cardboardId && bingoCardboardService.getCardboardById(cardboardId, noLoading, noLoading),
+      ]);
+      setBingoConfig(bingo);
+      cardsUpdatedRef.current = cardsUpdatedAt;
+      if (!card || (card.card_version || 0) === cardVersionRef.current) return;
+      // Las marcas sin guardar eran del cartón anterior.
+      clearTimeout(marksTimerRef.current);
+      pendingMarksRef.current = null;
+      cardVersionRef.current = card.card_version || 0;
+      setBingoCard(card.game_card_values);
+      showToast("El anfitrión cambió el juego: tienes un cartón nuevo.", "warning", 5000);
+      addLog("Recibiste un cartón nuevo.");
+    } catch (error) {
+      // cardsUpdatedRef no cambió: se reintenta con el siguiente estado que llegue.
+      console.error("Error actualizando el cartón:", error);
+    }
+  };
+
   const announcePlayer = () => {
     if (userNickname && socketRef.current?.connected) {
-      socketRef.current.emit("announcePlayer", { playerName: userNickname });
+      socketRef.current.emit("announcePlayer", { playerName: userNickname, playerId: user?.uid });
     }
   };
 
@@ -335,7 +378,10 @@ export const PlayerBingoPage = () => {
       if (cardboardId) {
         pendingMarksRef.current = null;
         clearTimeout(marksTimerRef.current);
-        await bingoCardboardService.updateCardboard(cardboardId, { game_card_values: card });
+        await bingoCardboardService.updateCardboard(cardboardId, {
+          game_card_values: card,
+          card_version: cardVersionRef.current,
+        });
         return;
       }
       const cardboardSaved = await bingoCardboardService.createCardboard(
@@ -349,7 +395,11 @@ export const PlayerBingoPage = () => {
       );
       setCardboardId(cardboardSaved.data._id);
       setCardboardCode(cardboardSaved.data.cardboard_code);
+      cardVersionRef.current = cardboardSaved.data.card_version || 0;
+      // El servidor lo cambia si el bingo se modificó mientras tanto.
+      setBingoCard(cardboardSaved.data.game_card_values);
     } catch (error) {
+      if (error?.response?.status === 409) return handlersRef.current.reloadCard();
       console.error("Error saving cardboard:", error);
     }
   };
@@ -427,7 +477,7 @@ export const PlayerBingoPage = () => {
   };
 
   const updateMarkSquare = (updatedMarks, cardboardId) => {
-    pendingMarksRef.current = { updatedMarks, cardboardId };
+    pendingMarksRef.current = { updatedMarks, cardboardId, version: cardVersionRef.current };
     clearTimeout(marksTimerRef.current);
     marksTimerRef.current = setTimeout(flushMarks, SAVE_MARKS_DELAY_MS);
   };
@@ -439,8 +489,14 @@ export const PlayerBingoPage = () => {
     pendingMarksRef.current = null;
     if (!pending?.cardboardId) return;
     bingoCardboardService
-      .updateCardboard(pending.cardboardId, { game_card_values: pending.updatedMarks })
-      .catch((error) => console.error("Error guardando el cartón:", error));
+      .updateCardboard(pending.cardboardId, {
+        game_card_values: pending.updatedMarks,
+        card_version: pending.version,
+      })
+      .catch((error) => {
+        if (error?.response?.status === 409) handlersRef.current.reloadCard();
+        else console.error("Error guardando el cartón:", error);
+      });
   }
 
   // Vuelve a pedir el bingo (p. ej. cuando cambia la figura).
@@ -473,7 +529,7 @@ export const PlayerBingoPage = () => {
     showToast("Tienes un cartón nuevo.", "success", 2000);
   };
 
-  handlersRef.current = { applyBingoState, announcePlayer, addLog, handleSangBingo, refreshBingo };
+  handlersRef.current = { applyBingoState, announcePlayer, addLog, handleSangBingo, refreshBingo, reloadCard };
 
   // Balotas que han salido, en orden, con su valor completo.
   const drawnBallots = useMemo(() => {
@@ -608,6 +664,12 @@ export const PlayerBingoPage = () => {
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold leading-tight sm:text-xl">{bingoConfig?.name || "Bingo"}</h1>
               {userNickname && <p className="truncate text-xs text-white/60 sm:text-sm">Jugando como {userNickname}</p>}
+              {players > 0 && (
+                <p className="flex items-center gap-1.5 text-xs text-white/60 sm:text-sm">
+                  <span className="h-2 w-2 rounded-full bg-green-400" />
+                  {players} {players === 1 ? "conectado" : "conectados"}
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -635,8 +697,8 @@ export const PlayerBingoPage = () => {
               <div ref={cardRef} style={{ width: cardWidth ?? "100%" }}>
                 <PlayerBingoCard
                   bingoCard={bingoCard}
-                  rows={rows}
-                  cols={cols}
+                  rows={cardSide}
+                  cols={cardSide}
                   bingoAppearance={bingoConfig.bingo_appearance}
                   onMarkSquare={handleMarkSquare}
                   cardboardCode={cardboardCode}

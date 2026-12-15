@@ -1,10 +1,15 @@
 import Bingo from "../models/bingo";
+import BingoFigure from "../models/bingoFigure";
 import BingoRoundService from "./bingoRound.service";
+import BingoCardboardService from "./bingoCardboard.service";
 const { getCached } = require("../utils/bingoCache");
 const { keepValueIds } = require("../utils/cardValues");
 
 // Si cambia alguno, los jugadores conectados vuelven a pedir el bingo.
 const CONFIG_FIELDS = ["name", "dimensions", "positions_disabled", "bingo_values", "bingo_appearance"];
+
+// Si cambia alguno, los cartones repartidos pueden dejar de servir.
+const LAYOUT_FIELDS = ["dimensions", "positions_disabled", "bingo_values"];
 
 class BingoServices {
   async createBingo(data) {
@@ -33,7 +38,7 @@ class BingoServices {
   // Estado mínimo que necesita un jugador al conectarse o reconectarse.
   async getBingoState(id) {
     return getCached(`state:${id}`, () =>
-      Bingo.findById(id, { history_of_ballots: 1, bingo_figure: 1, updated_at: 1 }).lean()
+      Bingo.findById(id, { history_of_ballots: 1, bingo_figure: 1, updated_at: 1, cards_updated_at: 1 }).lean()
     );
   }
 
@@ -135,20 +140,45 @@ class BingoServices {
       }
       // updated_at es la versión de la configuración: la compara el jugador al reconectarse.
       delete data.updated_at;
+      delete data.cards_updated_at;
       if (CONFIG_FIELDS.some((f) => f in data)) data.updated_at = new Date();
 
       // Reiniciar el bingo termina la partida en curso.
-      if (Array.isArray(data.history_of_ballots) && !data.history_of_ballots.length) {
+      const restarting = Array.isArray(data.history_of_ballots) && !data.history_of_ballots.length;
+      if (restarting) {
         await BingoRoundService.quietly(() => BingoRoundService.close(bingoId));
       }
       const updatedBingo = await Bingo.findByIdAndUpdate(bingoId, data, {
         returnDocument: "after",
       });
+      // Con una partida en curso los cartones no se tocan: se renuevan al reiniciar.
+      const layoutEdited = LAYOUT_FIELDS.some((f) => f in data);
+      if (updatedBingo && !updatedBingo.history_of_ballots.length && (restarting || layoutEdited)) {
+        return await this._applyLayout(updatedBingo);
+      }
       return updatedBingo;
     } catch (error) {
       console.error("Error updating bingo:", error);
       throw error;
     }
+  }
+
+  // Deja cartones y figura de acuerdo con la configuración, antes de empezar a jugar.
+  async _applyLayout(bingo) {
+    const changes = {};
+    if (await BingoCardboardService.renewCards(bingo.toObject())) changes.cards_updated_at = new Date();
+
+    // Una figura de otro tamaño no se puede completar: se busca la misma en el nuevo.
+    const figure = bingo.bingo_figure && (await BingoFigure.findById(bingo.bingo_figure).lean());
+    if (figure && figure.format !== bingo.dimensions) {
+      const same = await BingoFigure.findOne(
+        { title: figure.title.replace(figure.format, bingo.dimensions), format: bingo.dimensions, creator_id: null },
+        { _id: 1 }
+      ).lean();
+      changes.bingo_figure = same?._id || null;
+    }
+    if (!Object.keys(changes).length) return bingo;
+    return Bingo.findByIdAndUpdate(bingo._id, changes, { returnDocument: "after" });
   }
 
   async deleteBingo(id) {

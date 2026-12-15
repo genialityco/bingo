@@ -17,6 +17,45 @@ export const playableCells = (bingo) => {
   return side * side - (bingo.positions_disabled?.length || 0);
 };
 
+// Balotas que se proponen al crear el juego según el tamaño del cartón.
+export const DEFAULT_BALLOTS = { 3: 40, 4: 55, 5: 70 };
+
+export const BALLOT_KINDS = [
+  { id: "bingo", label: "Bingo" },
+  { id: "numbers", label: "Números" },
+];
+
+// Balotas del 1 al `amount`. "bingo": repartidas por columnas, con su letra en la
+// balota (B1, I15…) y solo en las casillas no libres de esa columna.
+export const buildBallots = (kind, amount, side, freeCells = []) => {
+  const base = Math.floor(amount / side);
+  const extra = amount % side; // las primeras columnas llevan una balota más
+  const columnOf = (n) => {
+    const inBigColumns = extra * (base + 1);
+    return n <= inBigColumns
+      ? Math.floor((n - 1) / (base + 1))
+      : extra + Math.floor((n - 1 - inBigColumns) / base);
+  };
+  return Array.from({ length: amount }, (_, i) => {
+    const value = String(i + 1);
+    const ball = { carton_value: value, carton_type: "default", ballot_value: value, ballot_type: "default", positions: [] };
+    if (kind !== "bingo") return ball;
+    const col = columnOf(i + 1);
+    return {
+      ...ball,
+      ballot_value: `${"BINGO"[col]}${value}`,
+      positions: Array.from({ length: side }, (_, row) => row * side + col).filter((p) => !freeCells.includes(p)),
+    };
+  });
+};
+
+// Balota creada con "Agregar balotas" (25, B7…), no una personalizada.
+export const isStandardBallot = (v) =>
+  v.carton_type === "default" &&
+  v.ballot_type === "default" &&
+  /^\d+$/.test(v.carton_value) &&
+  String(v.ballot_value).replace(/^[BINGO]\s*-?\s*/i, "") === String(v.carton_value);
+
 export const VALUE_TYPES = [
   { id: "default", label: "Número" },
   { id: "text", label: "Texto" },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import io from "socket.io-client";
 import {
@@ -13,6 +13,7 @@ import {
   PencilSquareIcon,
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
+  UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import bingoServices from "../../services/bingoService";
 import bingoCardboardService from "../../services/bingoCardboardService";
@@ -78,7 +79,11 @@ export const BingoControlPanel = () => {
   const [viewCode, setViewCode] = useState(null);
   const [winnerCells, setWinnerCells] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [players, setPlayers] = useState(null); // jugadores conectados (null: aún no se sabe)
   const sounds = useDrawSounds();
+  // Por ref: silenciar no debe reconectar el socket.
+  const soundsRef = useRef(sounds);
+  soundsRef.current = sounds;
   const [searchOpen, setSearchOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -127,6 +132,7 @@ export const BingoControlPanel = () => {
       const merged = { ...claim, cardboardCode: claim.cardboardCode || old?.cardboardCode || null };
       return saveClaims(old ? prev.map((c) => (same(c) ? merged : c)) : [...prev, merged]);
     });
+    if (claim.status === CLAIM.WINNER) soundsRef.current.winner();
     // A un ganador en pantalla solo lo reemplaza otro ganador.
     setSpotlight((prev) =>
       prev && prev.status === CLAIM.WINNER && claim.status !== CLAIM.WINNER
@@ -139,13 +145,20 @@ export const BingoControlPanel = () => {
   useEffect(() => {
     if (!bingoId) return;
     const socket = io(SOCKET_SERVER_URL, { transports: ["websocket"], reconnectionDelayMax: 10000 });
-    socket.on("connect", () => socket.emit("joinBingo", { bingoId }));
+    socket.on("connect", () =>
+      socket.emit("joinBingo", { bingoId }, (state) => {
+        if (state?.ok) setPlayers(state.players ?? null);
+      })
+    );
+    socket.on("playersCount", (data) => setPlayers(data.count));
     socket.on("sangBingo", onSangBingo);
     socket.on("ballotsUpdate", (data) => {
       // Valores o apariencia editados (p. ej. desde otra pestaña).
       if (data?.configChanged) {
         bingoServices.getBingoById(bingoId).then(setBingo).catch(console.error);
       }
+      // Al cambiar el tamaño del cartón, el servidor también cambia la figura.
+      if (data?.figureChanged) setSelectedFigure(data.bingo_figure);
       const next = data?.history_of_ballots;
       if (!Array.isArray(next)) return;
       // Ignorar el eco de nuestra propia balota: mismo historial, sin re-render.
@@ -206,7 +219,7 @@ export const BingoControlPanel = () => {
   );
 
   const restart = async () => {
-    if (!window.confirm("¿Reiniciar el bingo? Empieza una partida nueva; esta queda guardada en el histórico.")) return;
+    if (!window.confirm("¿Reiniciar el bingo? Empieza una partida nueva; esta queda guardada en el histórico. Si cambiaste el cartón o las balotas, los jugadores reciben cartones nuevos.")) return;
     try {
       await bingoServices.updateBingo(bingoId, { history_of_ballots: [] }, showLoading, hideLoading);
       setHistory([]);
@@ -259,6 +272,19 @@ export const BingoControlPanel = () => {
           <h1 className="truncate text-2xl font-black tracking-tight">{bingo?.name}</h1>
         </div>
 
+        {players !== null && (
+          <div
+            title="Jugadores conectados a la sala"
+            className="flex items-center gap-2.5 rounded-2xl bg-[#0a0e1f]/45 px-4 py-2 ring-1 ring-white/10 backdrop-blur-md"
+          >
+            <UserGroupIcon className="h-6 w-6 text-green-400" />
+            <div className="leading-tight">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Conectados</p>
+              <p className="text-2xl font-black tabular-nums">{players}</p>
+            </div>
+          </div>
+        )}
+
         {bingo?.bingo_code && (
           <div className="flex items-center gap-4 rounded-2xl bg-[#0a0e1f]/45 px-5 py-2 ring-1 ring-white/10 backdrop-blur-md">
             <div className="text-right leading-tight">
@@ -283,7 +309,7 @@ export const BingoControlPanel = () => {
         )}
 
         <nav className="flex items-center gap-1">
-          <IconButton label={sounds.muted ? "Activar sonidos del sorteo" : "Silenciar sonidos del sorteo"} onClick={sounds.toggle}>
+          <IconButton label={sounds.muted ? "Activar sonidos" : "Silenciar sonidos"} onClick={sounds.toggle}>
             {sounds.muted ? <SpeakerXMarkIcon className="h-5 w-5" /> : <SpeakerWaveIcon className="h-5 w-5" />}
           </IconButton>
           <IconButton label={copied ? "¡Enlace copiado!" : "Copiar enlace de invitación"} onClick={copyLink}>

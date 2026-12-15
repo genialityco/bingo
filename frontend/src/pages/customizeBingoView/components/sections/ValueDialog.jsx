@@ -118,7 +118,7 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
       !next.carton &&
       existingValues.some((v) => v !== initial && String(v.carton_value).trim() === String(carton.value).trim())
     ) {
-      next.carton = "Ya hay otro valor igual en el cartón.";
+      next.carton = "Ya hay otra balota igual en el cartón.";
     }
     setErrors(next);
     if (next.carton || next.ballot) return;
@@ -137,7 +137,7 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
     <Dialog open={open} handler={onClose} size="sm" className="max-h-[90vh] overflow-y-auto">
       <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
         <h3 className="text-lg font-semibold text-gray-900">
-          {initial ? "Editar valor" : "Nuevo valor"}
+          {initial ? "Editar balota" : "Nueva balota"}
         </h3>
         <button type="button" onClick={onClose} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" aria-label="Cerrar">
           <XMarkIcon className="h-5 w-5" />
@@ -212,7 +212,7 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
                 })}
               </div>
               <p className="text-xs text-gray-500">
-                Si marcas casillas, este valor aparecerá en todos los cartones, en una de las
+                Si marcas casillas, esta balota aparecerá en todos los cartones, en una de las
                 casillas marcadas. Sin marcar, se reparte al azar entre los cartones. Las
                 amarillas son celdas libres.
               </p>
@@ -226,7 +226,7 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
           Cancelar
         </button>
         <button type="button" onClick={save} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
-          {initial ? "Guardar valor" : "Agregar valor"}
+          {initial ? "Guardar balota" : "Agregar balota"}
         </button>
       </div>
     </Dialog>

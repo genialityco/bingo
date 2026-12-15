@@ -4,8 +4,8 @@ import { JoinQr } from "../../../components/Bingo/JoinQr";
 import { Ball } from "../../../components/Bingo/Ball";
 import { ballColor, isLongText } from "../../../components/Bingo/ballUtils";
 
-// Intervalos del sorteo: empieza rápido y frena, como una balotera que se detiene.
-const SHUFFLE_STEPS = [50, 50, 55, 60, 60, 70, 75, 85, 95, 110, 125, 145, 170, 200, 240, 290];
+// Intervalos del sorteo: una mezcla corta (~1 s) y tranquila que frena al final.
+const SHUFFLE_STEPS = [90, 100, 115, 135, 160, 195, 240];
 const PREVIOUS_SHOWN = 6;
 
 // Tamaño de la balota principal según la pantalla (que quepa en una llamada a 16:9).
@@ -158,9 +158,9 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
                 willChange: "transform",
               }}
               initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: [0.9, 1.08, 0.9], opacity: 1 }}
+              animate={{ scale: [0.95, 1.03, 0.95], opacity: 0.6 }}
               exit={{ opacity: 0, transition: { duration: 0.2 } }}
-              transition={{ scale: { duration: 0.8, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.2 } }}
+              transition={{ scale: { duration: 1.4, repeat: Infinity, ease: "easeInOut" }, opacity: { duration: 0.2 } }}
             />
           )}
         </AnimatePresence>
@@ -172,10 +172,10 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
               key="ring"
               className="absolute"
               style={{ width: heroSize * 1.45, height: heroSize * 1.45 }}
-              initial={{ opacity: 0, scale: 0.7 }}
-              animate={{ opacity: 1, scale: 1, rotate: 360 }}
-              exit={{ opacity: 0, scale: 1.2, transition: { duration: 0.3 } }}
-              transition={{ rotate: { duration: 1.6, repeat: Infinity, ease: "linear" }, default: { duration: 0.3 } }}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 0.35, scale: 1, rotate: 360 }}
+              exit={{ opacity: 0, scale: 1.05, transition: { duration: 0.3 } }}
+              transition={{ rotate: { duration: 6, repeat: Infinity, ease: "linear" }, default: { duration: 0.3 } }}
             >
               {ringSample.map((b, i) => {
                 const a = (i / 10) * Math.PI * 2;
@@ -209,8 +209,8 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
               exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}
             >
               <motion.div
-                animate={reduceMotion ? {} : { rotate: [-8, 8, -8], y: [0, -6, 0] }}
-                transition={{ duration: 0.25, repeat: Infinity }}
+                animate={reduceMotion ? {} : { rotate: [-2, 2, -2], y: [0, -3, 0] }}
+                transition={{ duration: 0.5, repeat: Infinity, ease: "easeInOut" }}
               >
                 <Ball ballot={flicker} size={heroSize} />
               </motion.div>

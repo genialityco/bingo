@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { NewBingoContext } from "../../context/NewBingoContext";
-import { SIZES, GRID_COLS, sideOf, playableCells } from "../../editorUtils";
+import { SIZES, GRID_COLS, sideOf, playableCells, isStandardBallot } from "../../editorUtils";
 import { SectionCard, SectionTitle } from "./SectionCard";
 
 // Paso 1: nombre, tamaño del cartón y celdas libres.
@@ -39,9 +39,16 @@ const CardSection = ({ nameError }) => {
         positions_disabled: isFree
           ? current.filter((p) => p.position !== index)
           : [...current, { position: index, default_image: "" }],
-        // Una celda libre no puede ser celda fija de ningún valor.
+        // Una celda libre no puede ser celda fija de ningún valor. Si deja de ser libre,
+        // vuelve a las balotas de su columna (B1, I15…): sin ellas quedaría vacía.
         bingo_values: isFree
-          ? prev.bingo_values
+          ? prev.bingo_values.map((v) =>
+              isStandardBallot(v) &&
+              v.positions?.length > 0 &&
+              String(v.ballot_value)[0].toUpperCase() === "BINGO"[index % side]
+                ? { ...v, positions: [...v.positions, index].sort((a, b) => a - b) }
+                : v
+            )
           : prev.bingo_values.map((v) => ({
               ...v,
               positions: (v.positions || []).filter((p) => p !== index),

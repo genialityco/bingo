@@ -4,6 +4,7 @@ import Bingo from "../models/bingo";
 import sendResponse from "../utils/sendResponse";
 const { Types } = require("mongoose");
 const { uniqueCode } = require("../utils/codes");
+const { layoutKey, fitsLayout, generateCard } = require("../utils/cardLayout");
 
 const SEARCH_FIELDS = ["userId", "bingoId", "cardboard_code"];
 
@@ -31,8 +32,17 @@ class BingoCardboardController {
   // POST /cardboard - El cartón queda a nombre del usuario autenticado.
   async createCardboard(req, res) {
     try {
+      // Si el bingo cambió mientras el jugador elegía cartón, se le da uno que sirva.
+      const bingo = Types.ObjectId.isValid(String(req.body.bingoId))
+        ? await Bingo.findById(req.body.bingoId, { dimensions: 1, positions_disabled: 1, bingo_values: 1 }).lean()
+        : null;
+      const layout = bingo && {
+        layout_key: layoutKey(bingo),
+        ...(!fitsLayout(req.body.game_card_values, bingo) && { game_card_values: generateCard(bingo) }),
+      };
       const cardboard = await BingoCardboardService.createCardboard({
         ...req.body,
+        ...layout,
         userId: req.user.uid,
         cardboard_code: await uniqueCode(BingoCardboard, "cardboard_code"),
       });
@@ -124,10 +134,16 @@ class BingoCardboardController {
       if (cardboard.userId !== req.user.uid) {
         return sendResponse(res, 403, null, "No tienes permiso sobre este cartón.");
       }
-      const updatedCardboard = await BingoCardboardService.updateCardboard(req.params.id, {
-        ...req.body,
-        updated_at: new Date(),
-      });
+      const { card_version, ...changes } = req.body || {};
+      const version = card_version === undefined ? undefined : Number(card_version) || 0;
+      const updatedCardboard = await BingoCardboardService.updateCardboard(
+        req.params.id,
+        { ...changes, updated_at: new Date() },
+        version
+      );
+      if (!updatedCardboard) {
+        return sendResponse(res, 409, null, "El anfitrión cambió el juego y este cartón se reemplazó.");
+      }
       sendResponse(res, 200, updatedCardboard, "Cardboard updated successfully");
     } catch (error) {
       sendResponse(res, 500, null, error.message);
