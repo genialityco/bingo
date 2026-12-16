@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { NewBingoContext } from "../../context/NewBingoContext";
-import { SIZES, GRID_COLS, sideOf, playableCells, isStandardBallot } from "../../editorUtils";
+import { SIZES, GRID_COLS, sideOf, playableCells, isStandardBallot, ballotColumn, letterPositions } from "../../editorUtils";
 import { SectionCard, SectionTitle } from "./SectionCard";
 
 // Paso 1: nombre, tamaño del cartón y celdas libres.
@@ -11,22 +11,27 @@ const CardSection = ({ nameError }) => {
 
   const changeSize = (size) => {
     if (size === bingo.dimensions) return;
-    const hasLayout =
+    const newSide = sideOf(size);
+    // Las balotas con letra (B1, I20…) siguen en su columna; las demás casillas fijas se borran.
+    const lostLayout =
       disabled.length > 0 ||
-      bingo.bingo_values.some((v) => v.positions?.length > 0);
-    if (
-      hasLayout &&
-      !window.confirm(
-        "Al cambiar el tamaño se borran las celdas libres y las celdas fijas de los valores. ¿Continuar?"
-      )
-    ) {
+      bingo.bingo_values.some((v) => v.positions?.length > 0 && !(isStandardBallot(v) && ballotColumn(v) >= 0));
+    const lostColumns = bingo.bingo_values.some((v) => isStandardBallot(v) && ballotColumn(v) >= newSide);
+    const warnings = [
+      lostLayout && "se borran las celdas libres y las casillas fijas de las balotas personalizadas",
+      lostColumns && `las balotas de las letras que no caben en ${size} (${"BINGO".slice(newSide)}) podrán salir en cualquier columna`,
+    ].filter(Boolean);
+    if (warnings.length && !window.confirm(`Al cambiar el tamaño ${warnings.join(" y ")}. ¿Continuar?`)) {
       return;
     }
     updateBingo((prev) => ({
       ...prev,
       dimensions: size,
       positions_disabled: [],
-      bingo_values: prev.bingo_values.map((v) => ({ ...v, positions: [] })),
+      bingo_values: prev.bingo_values.map((v) => ({
+        ...v,
+        positions: isStandardBallot(v) ? letterPositions(v, newSide) : [],
+      })),
     }));
   };
 

@@ -68,6 +68,8 @@ export const ClaimsList = ({ claims, onView }) => {
 // onView: opcional; sin él no se ofrece "Ver cartón" (vista del jugador).
 // appearance, cells y figureIndexes: cartón ganador que se muestra en la celebración.
 // winnerMs: cierra solo el anuncio de un ganador (jugadores que siguen en la partida).
+// winnerActions: botones propios para la celebración del ganador (en lugar de "Seguir jugando").
+// validationMs: duración de la barra de "Revisando" (la partida de prueba valida más rápido).
 export const ClaimSpotlight = ({
   claim,
   onClose,
@@ -77,6 +79,8 @@ export const ClaimSpotlight = ({
   cells,
   figureIndexes,
   winnerMs,
+  validationMs = VALIDATION_MS,
+  winnerActions,
 }) => {
   // "Aún no" se cierra solo; el ganador se queda hasta que el anfitrión lo cierre.
   useEffect(() => {
@@ -131,7 +135,7 @@ export const ClaimSpotlight = ({
               cells={cells}
               figureIndexes={figureIndexes}
               cardboardCode={claim.cardboardCode}
-              actions={actions}
+              actions={winnerActions || actions}
             />
           ) : (
             <motion.div
@@ -165,7 +169,7 @@ export const ClaimSpotlight = ({
                       className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-500"
                       initial={{ width: "0%" }}
                       animate={{ width: "100%" }}
-                      transition={{ duration: VALIDATION_MS / 1000, ease: "linear" }}
+                      transition={{ duration: validationMs / 1000, ease: "linear" }}
                     />
                   </div>
                 </>

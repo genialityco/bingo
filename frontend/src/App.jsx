@@ -12,6 +12,7 @@ import { RequireOrganizer } from "./components/RequireOrganizer";
 import { useAuth } from "./context/AuthContext";
 import { HomePage } from "./pages/HomePage";
 import { JoinGame } from "./pages/joinView/JoinGame";
+import { DemoGame } from "./pages/demoView/DemoGame";
 import { OrganizerAuth } from "./pages/authView/OrganizerAuth";
 import { PlayerBingoPage } from "./pages/playerBingoView/PlayerBingoPage";
 import { OrganizerDashboard } from "./pages/organizerView/OrganizerDashboard";
@@ -52,6 +53,8 @@ function App() {
           {/* Jugador */}
           <Route path="/jugar" element={<JoinGame />} />
           <Route path="/jugar/:bingoCode" element={<PlayerBingoPage />} />
+          {/* Partida de prueba automática (sin cuenta ni servidor) */}
+          <Route path="/prueba" element={<DemoGame />} />
 
           {/* Organizador (también es el anfitrión de sus partidas) */}
           <Route path="/organizador/registro" element={<OrganizerAuth mode="register" />} />

@@ -1,12 +1,13 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
-import { TrashIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
+import { TrashIcon, InformationCircleIcon, ChevronDownIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import { NewBingoContext } from "../../context/NewBingoContext";
 import { useLoading } from "../../../../context/LoadingContext";
 import { useAuth } from "../../../../context/AuthContext";
 import bingoFigureServices from "../../../../services/bingoFigureServices";
+import bingoServices from "../../../../services/bingoService";
 import { uploadBase64ImageToFirebase } from "../../../../utils/validationImageExternalUrl";
-import { SIZES, GRID_COLS, sideOf, readImageFile } from "../../editorUtils";
+import { SIZES, GRID_COLS, sideOf, readImageFile, figureId } from "../../editorUtils";
 import { SectionCard, SectionTitle, Segmented } from "../sections/SectionCard";
 
 // Dibuja la figura (casillas elegidas) como PNG, para no exigir una imagen aparte.
@@ -31,10 +32,14 @@ const drawFigure = (side, cells) => {
 
 const emptyForm = (format) => ({ title: "", category: "", format, cells: [], image: "" });
 
-// Figuras para ganar: crear las propias y ver las disponibles. La figura de
-// cada partida se elige en el panel de juego.
-const FiguresBingo = () => {
-  const { bingo } = useContext(NewBingoContext);
+// Figuras para ganar. En un bingo se elige aquí (o en el panel de juego) con cuál
+// se gana; se guarda al instante. También se pueden crear figuras propias.
+const FiguresBingo = ({ isTemplate = false, bingoId }) => {
+  const { bingo, patchSaved } = useContext(NewBingoContext);
+  const selectable = !isTemplate && !!bingoId;
+  const selectedId = figureId(bingo.bingo_figure);
+  const [showCreate, setShowCreate] = useState(false);
+  const [choosing, setChoosing] = useState(null);
   const { showLoading, hideLoading } = useLoading();
   const { user } = useAuth();
   const bingoFormat = bingo?.dimensions || "5x5";
@@ -63,16 +68,18 @@ const FiguresBingo = () => {
     loadFigures();
   }, []);
 
+  // En un bingo solo sirven las figuras de su tamaño.
+  const shownFormat = selectable ? bingoFormat : filterFormat;
   const grouped = useMemo(
     () =>
       figures
-        .filter((f) => f.format === filterFormat)
+        .filter((f) => f.format === shownFormat)
         .reduce((acc, f) => {
           const key = f.category || "Sin categoría";
           (acc[key] ||= []).push(f);
           return acc;
         }, {}),
-    [figures, filterFormat]
+    [figures, shownFormat]
   );
 
   const side = sideOf(form.format);
@@ -115,6 +122,21 @@ const FiguresBingo = () => {
     }
   };
 
+  // La figura no forma parte del guardado del editor: se guarda sola, como en el panel de juego.
+  const chooseFigure = async (figure) => {
+    if (!selectable || figure._id === selectedId || figure.format !== bingoFormat) return;
+    setError("");
+    setChoosing(figure._id);
+    try {
+      await bingoServices.updateBingo(bingoId, { bingo_figure: figure._id }, showLoading, hideLoading);
+      patchSaved({ bingo_figure: figure });
+    } catch {
+      setError("No se pudo elegir la figura. Intenta de nuevo.");
+    } finally {
+      setChoosing(null);
+    }
+  };
+
   const handleDelete = async (figure) => {
     if (!window.confirm(`¿Eliminar la figura «${figure.title}»?`)) return;
     showLoading();
@@ -135,14 +157,123 @@ const FiguresBingo = () => {
       <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
         <InformationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
-          Una figura indica qué casillas debe completar un jugador para cantar bingo. La figura de
-          cada partida se elige al jugar, desde el panel del anfitrión. Aquí puedes crear figuras
-          propias, que quedan disponibles para todos tus bingos.
+          La figura indica qué casillas debe completar un jugador para cantar bingo (por ejemplo,
+          todo el cartón o las cuatro esquinas).{" "}
+          {selectable
+            ? "Elige una abajo: se guarda al instante y también puedes cambiarla durante la partida."
+            : "La figura de cada partida se elige en el bingo, no en la plantilla."}
         </p>
       </div>
 
+      {selectable && (
+        <div
+          className={`flex items-center gap-4 rounded-2xl border p-4 ${
+            bingo.bingo_figure?.title ? "border-green-200 bg-green-50" : "border-amber-200 bg-amber-50"
+          }`}
+        >
+          {bingo.bingo_figure?.image ? (
+            <img src={bingo.bingo_figure.image} alt="" className="h-16 w-16 rounded-lg bg-white object-contain p-1" />
+          ) : (
+            <span className="flex h-16 w-16 items-center justify-center rounded-lg bg-white text-xs text-gray-400">—</span>
+          )}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Se gana con</p>
+            <p className="text-lg font-bold text-gray-900">{bingo.bingo_figure?.title || "Sin figura"}</p>
+            {!bingo.bingo_figure?.title && (
+              <p className="text-sm text-amber-800">Elige una figura: sin ella nadie puede ganar.</p>
+            )}
+          </div>
+        </div>
+      )}
+      {error && !showCreate && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
       <SectionCard>
-        <SectionTitle title="Crear figura" />
+        <SectionTitle
+          title={selectable ? "Elige la figura para ganar" : "Figuras disponibles"}
+          hint={selectable ? `Figuras para cartones de ${bingoFormat}.` : undefined}
+          action={
+            selectable ? undefined : (
+              <Segmented options={formatOptions} value={filterFormat} size="sm" onChange={setFilterFormat} />
+            )
+          }
+        />
+        {!selectable && filterFormat !== bingoFormat && (
+          <p className="mb-3 text-sm text-amber-700">
+            Este bingo es de {bingoFormat}: solo podrá usar figuras de ese formato.
+          </p>
+        )}
+        {Object.keys(grouped).length ? (
+          Object.entries(grouped).map(([category, items]) => (
+            <div key={category} className="mb-5 last:mb-0">
+              <h3 className="mb-2 text-sm font-semibold text-gray-700">{category}</h3>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {items.map((figure) => {
+                  const mine = figure.creator_id && figure.creator_id === user?.uid;
+                  const selected = selectable && figure._id === selectedId;
+                  const body = (
+                    <>
+                      <img src={figure.image} alt="" className="mx-auto h-20 w-full object-contain" />
+                      <p className="mt-2 truncate text-sm font-medium text-gray-900">{figure.title}</p>
+                      <p className="text-xs text-gray-500">
+                        {selected ? "Elegida" : choosing === figure._id ? "Guardando…" : mine ? "Mía" : "Catálogo"}
+                      </p>
+                    </>
+                  );
+                  return (
+                    <div
+                      key={figure._id}
+                      className={`group relative rounded-xl border-2 transition ${
+                        selected ? "border-green-500 bg-green-50" : "border-gray-200 hover:border-gray-300"
+                      }`}
+                    >
+                      {selectable ? (
+                        <button
+                          type="button"
+                          onClick={() => chooseFigure(figure)}
+                          disabled={!!choosing}
+                          aria-pressed={selected}
+                          className="block w-full p-3 text-left"
+                        >
+                          {body}
+                        </button>
+                      ) : (
+                        <div className="p-3">{body}</div>
+                      )}
+                      {selected && <CheckCircleIcon className="absolute left-2 top-2 h-6 w-6 text-green-600" />}
+                      {mine && !selected && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(figure)}
+                          className="absolute right-2 top-2 rounded-full bg-white p-1.5 text-red-500 opacity-0 shadow transition hover:bg-red-50 focus:opacity-100 group-hover:opacity-100"
+                          aria-label={`Eliminar ${figure.title}`}
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-gray-500">No hay figuras de {shownFormat}.</p>
+        )}
+      </SectionCard>
+
+      <button
+        type="button"
+        onClick={() => setShowCreate((v) => !v)}
+        aria-expanded={showCreate}
+        className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-gray-400 hover:text-gray-900"
+      >
+        {showCreate ? "Ocultar" : "¿No está la que buscas? Crea una figura propia"}
+        <ChevronDownIcon className={`h-4 w-4 transition ${showCreate ? "rotate-180" : ""}`} />
+      </button>
+
+      {showCreate && (
+      <SectionCard>
+        <SectionTitle title="Crear figura" hint="Toca las casillas que forman la figura. Queda disponible para todos tus bingos." />
         <form onSubmit={handleCreate} className="grid gap-6 md:grid-cols-[auto_1fr]">
           <div className="flex flex-col items-start gap-3">
             <Segmented
@@ -244,49 +375,7 @@ const FiguresBingo = () => {
           </div>
         </form>
       </SectionCard>
-
-      <SectionCard>
-        <SectionTitle
-          title="Figuras disponibles"
-          action={<Segmented options={formatOptions} value={filterFormat} size="sm" onChange={setFilterFormat} />}
-        />
-        {filterFormat !== bingoFormat && (
-          <p className="mb-3 text-sm text-amber-700">
-            Este bingo es de {bingoFormat}: solo podrá usar figuras de ese formato.
-          </p>
-        )}
-        {Object.keys(grouped).length ? (
-          Object.entries(grouped).map(([category, items]) => (
-            <div key={category} className="mb-5 last:mb-0">
-              <h3 className="mb-2 text-sm font-semibold text-gray-700">{category}</h3>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {items.map((figure) => {
-                  const mine = figure.creator_id && figure.creator_id === user?.uid;
-                  return (
-                    <div key={figure._id} className="group relative rounded-xl border border-gray-200 p-3">
-                      {mine && (
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(figure)}
-                          className="absolute right-2 top-2 rounded-full bg-white p-1.5 text-red-500 opacity-0 shadow transition hover:bg-red-50 focus:opacity-100 group-hover:opacity-100"
-                          aria-label={`Eliminar ${figure.title}`}
-                        >
-                          <TrashIcon className="h-4 w-4" />
-                        </button>
-                      )}
-                      <img src={figure.image} alt="" className="mx-auto h-20 w-full object-contain" />
-                      <p className="mt-2 truncate text-sm font-medium text-gray-900">{figure.title}</p>
-                      <p className="text-xs text-gray-500">{mine ? "Mía" : "Catálogo"}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))
-        ) : (
-          <p className="text-sm text-gray-500">No hay figuras de {filterFormat}.</p>
-        )}
-      </SectionCard>
+      )}
     </div>
   );
 };

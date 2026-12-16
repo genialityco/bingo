@@ -182,3 +182,27 @@ export const Sheet = ({ open, onClose, title, children }) => (
     )}
   </AnimatePresence>
 );
+
+// Botón para cantar. ready: el cartón ya completa la figura (se ilumina).
+export const BingoButton = ({ onClick, disabled, pending, ready, large }) => (
+  <motion.button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    whileTap={{ scale: 0.95 }}
+    className={`relative w-full overflow-hidden rounded-2xl font-black uppercase tracking-wide shadow-2xl transition-colors disabled:cursor-not-allowed ${
+      large ? "py-4 text-3xl" : "py-3 text-2xl"
+    } ${
+      pending
+        ? "bg-white/15 text-white/60"
+        : ready
+          ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#451a03] shadow-amber-500/40 ring-4 ring-amber-200/60"
+          : "bg-gradient-to-b from-green-500 to-green-700 text-white shadow-green-900/40"
+    }`}
+  >
+    {ready && !pending && (
+      <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-shine bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+    )}
+    <span className="relative">{pending ? "Revisando…" : "¡Bingo!"}</span>
+  </motion.button>
+);
