@@ -40,6 +40,14 @@ const bingoAppearanceSchema = new Schema({
   // y cuánto se oscurece (0-0.9) para que se lea el contenido encima.
   stage_background: { type: String, default: null },
   stage_overlay: { type: Number, min: 0, max: 0.9, default: null },
+  // Logos de la marca a los lados de la balota actual (hasta 3) y si van sobre una
+  // placa blanca (para logos oscuros sobre la pantalla oscura).
+  stage_logos: {
+    type: [String],
+    default: undefined,
+    validate: { validator: (v) => !v || v.length <= 3, message: "Máximo 3 logos" },
+  },
+  stage_logos_plate: { type: Boolean, default: null },
 });
 
 const bingoValueSchema = new Schema({

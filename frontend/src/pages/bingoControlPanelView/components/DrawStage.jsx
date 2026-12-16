@@ -50,8 +50,50 @@ const Burst = ({ color, size }) => {
   );
 };
 
+// Logo de la marca. plate: sobre una placa blanca (logos oscuros en la pantalla oscura).
+const BrandLogo = ({ src, plate, maxHeight }) => (
+  <div
+    className={`relative z-10 flex w-full items-center justify-center ${
+      plate ? "rounded-2xl bg-white p-3 shadow-xl" : ""
+    }`}
+  >
+    <img
+      src={src}
+      alt="Logo de la marca"
+      className="max-w-full object-contain drop-shadow-lg"
+      style={{ maxHeight }}
+      draggable={false}
+    />
+  </div>
+);
+
+// Columna de logos a un lado de la balota (siempre ocupa su lugar para que la balota
+// quede centrada, aunque esté vacía).
+const LogoColumn = ({ logos, plate, heroSize }) => (
+  <div className="hidden w-[22%] max-w-[15rem] shrink-0 flex-col items-center justify-center gap-5 xl:flex">
+    {logos.map((src, i) => (
+      <BrandLogo key={i} src={src} plate={plate} maxHeight={heroSize * (logos.length > 1 ? 0.42 : 0.6)} />
+    ))}
+  </div>
+);
+
 // Escenario principal: balota actual, sorteo animado y últimas balotas.
-export const DrawStage = ({ current, remaining, history, drawnCount, total, onPick, joinUrl, onShowQr, sounds }) => {
+// logos: hasta 3 imágenes de la marca a los lados de la balota (1: izquierda;
+// 2: una a cada lado; 3: dos a la izquierda y una a la derecha). En pantallas
+// angostas pasan a una fila debajo de la balota.
+export const DrawStage = ({
+  current,
+  remaining,
+  history,
+  drawnCount,
+  total,
+  onPick,
+  joinUrl,
+  onShowQr,
+  sounds,
+  logos = [],
+  logosPlate = false,
+}) => {
   const heroSize = useHeroSize();
   const reduceMotion = useReducedMotion();
   const [phase, setPhase] = useState("idle"); // idle | shuffling
@@ -105,6 +147,9 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
     return () => window.removeEventListener("keydown", onKey);
   }, [draw]);
 
+  const brand = (logos || []).filter(Boolean).slice(0, 3);
+  const leftLogos = brand.length === 3 ? [brand[0], brand[2]] : brand.slice(0, 1);
+  const rightLogos = brand.slice(1, 2);
   const shuffling = phase === "shuffling";
   const shown = shuffling ? flicker : current;
   const color = ballColor(shown);
@@ -133,8 +178,10 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
         </span>
       </div>
 
+      <div className="flex w-full flex-1 items-center gap-4">
+      {brand.length > 0 && <LogoColumn logos={leftLogos} plate={logosPlate} heroSize={heroSize} />}
       {/* Balota principal */}
-      <div className="relative flex flex-1 items-center justify-center" style={{ minHeight: heroSize * 1.1 }}>
+      <div className="relative flex min-w-0 flex-1 items-center justify-center" style={{ minHeight: heroSize * 1.1 }}>
         {/* Halo de color detrás de la balota. Degradado radial en vez de filter: blur,
             que dentro del panel con backdrop-blur se repintaba y titilaba. Quieto en reposo. */}
         <div
@@ -242,6 +289,19 @@ export const DrawStage = ({ current, remaining, history, drawnCount, total, onPi
           )}
         </AnimatePresence>
       </div>
+      {brand.length > 0 && <LogoColumn logos={rightLogos} plate={logosPlate} heroSize={heroSize} />}
+      </div>
+
+      {/* Pantallas angostas: los logos van en fila */}
+      {brand.length > 0 && (
+        <div className="flex w-full items-center justify-center gap-4 xl:hidden">
+          {brand.map((src, i) => (
+            <div key={i} className="w-28 sm:w-36">
+              <BrandLogo src={src} plate={logosPlate} maxHeight={64} />
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Texto completo cuando el valor es largo */}
       <div className="flex min-h-[2.5rem] items-center">
