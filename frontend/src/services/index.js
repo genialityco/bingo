@@ -27,5 +27,6 @@ const apiBingo = createAxiosInstance(`${API_BASE_URL}/bingos`);
 const apiBingoTemplate = createAxiosInstance(`${API_BASE_URL}/bingoTemplate`);
 const apiBingoFigures = createAxiosInstance(`${API_BASE_URL}/figure`);
 const apiBingoCardboard = createAxiosInstance(`${API_BASE_URL}/cardboard`);
+const apiAssistant = createAxiosInstance(`${API_BASE_URL}/assistant`);
 
-export { apiBingoTemplate, apiBingo, apiBingoFigures, apiBingoCardboard };
+export { apiBingoTemplate, apiBingo, apiBingoFigures, apiBingoCardboard, apiAssistant };

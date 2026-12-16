@@ -55,3 +55,14 @@ services:
         value: googleapis.com
       - key: FIREBASE_DATABASE_URL
         type: SECRET
+      # Asistente de IA para crear bingos (Gemini). Sin clave, el asistente queda desactivado.
+      - key: GEMINI_API_KEY
+        type: SECRET
+      # Opcionales: modelo (por defecto gemini-4-hydrogen), modelos de respaldo si está
+      # saturado (por defecto gemini-3.8-flash,gemini-3.5-flash-lite) y mensajes por organizador al día (60).
+      # - key: GEMINI_MODEL
+      #   value: gemini-4-hydrogen
+      # - key: GEMINI_FALLBACK_MODELS
+      #   value: gemini-3.8-flash,gemini-3.5-flash-lite
+      # - key: ASSISTANT_DAILY_LIMIT
+      #   value: "60"

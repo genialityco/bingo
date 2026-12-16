@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Squares2X2Icon,
   HashtagIcon,
@@ -29,6 +29,7 @@ import CardSection from "./components/sections/CardSection";
 import ValuesSection from "./components/sections/ValuesSection";
 import AppearanceSection from "./components/sections/AppearanceSection";
 import FiguresBingo from "./components/FiguresBingo/FiguresBingo";
+import AssistantPanel from "./components/AssistantPanel";
 
 // Campos que edita esta pantalla. No se envía nada más (por ejemplo el
 // historial de balotas o la figura), para no pisar el estado de una partida.
@@ -45,6 +46,8 @@ const CustomizeBingo = ({ isTemplate = false }) => {
   const { bingoId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Conversación con el asistente que empezó en "Nuevo bingo" (si se creó con IA).
+  const assistantStart = useLocation().state?.assistant;
   const isNew = !bingoId;
   // Recién creado desde el panel: se muestra una bienvenida con los siguientes pasos.
   const justCreated = !isTemplate && searchParams.get("nuevo") === "1";
@@ -417,6 +420,12 @@ const CustomizeBingo = ({ isTemplate = false }) => {
               </div>
             </div>
           </div>
+          <AssistantPanel
+            key={bingoId || "nueva"}
+            isTemplate={isTemplate}
+            bingoId={bingoId}
+            initialMessages={assistantStart}
+          />
           </>
         )}
       </div>

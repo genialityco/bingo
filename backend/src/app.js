@@ -11,6 +11,7 @@ import bingoRoutes from "./routes/bingo.js";
 import bingoTemplateRoutes from "./routes/bingoTemplate.js";
 import bingoFigureRoutes from "./routes/bingoFigure.js";
 import bingoCardboardRoutes from "./routes/bingoCardboard.js";
+import assistantRoutes from "./routes/assistant.js";
 import { setupRealtime } from "./realtime/socket.js";
 
 const http = require("http");
@@ -48,6 +49,7 @@ app.use(bingoRoutes);
 app.use(bingoTemplateRoutes);
 app.use(bingoFigureRoutes);
 app.use(bingoCardboardRoutes);
+app.use(assistantRoutes);
 
 app.get("/", (req, res) => {
   res.send("API bingo");
