@@ -18,6 +18,7 @@
     "@babel/preset-env": "^7.24.3",
     "@babel/register": "^7.23.7",
     "@babel/runtime": "^7.24.1",
+    "@google/genai": "^3.11.0",
     "axios": "^1.6.8",
     "compression": "^1.8.2",
     "cors": "^2.8.5",

@@ -26,6 +26,9 @@ function sendResponse(res, statusCode, data, message) {
     case 500:
       statusMessage = "Internal Server Error";
       break;
+    case 503:
+      statusMessage = "Service Unavailable";
+      break;
     default:
       statusMessage = "Unknown Status";
   }
