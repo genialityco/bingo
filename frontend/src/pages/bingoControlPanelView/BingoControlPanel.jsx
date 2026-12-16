@@ -354,6 +354,8 @@ export const BingoControlPanel = () => {
             sounds={sounds}
             joinUrl={joinUrl}
             onShowQr={() => setQrOpen(true)}
+            logos={bingo?.bingo_appearance?.stage_logos}
+            logosPlate={!!bingo?.bingo_appearance?.stage_logos_plate}
           />
         </Panel>
 
