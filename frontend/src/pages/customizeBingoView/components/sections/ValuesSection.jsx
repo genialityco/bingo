@@ -61,7 +61,17 @@ const ValuesSection = () => {
 
   const generate = (e) => {
     e.preventDefault();
-    const total = Number(amount);
+    addBallots(kind, Number(amount));
+  };
+
+  // Un clic para quien empieza: las balotas recomendadas para el tamaño del cartón.
+  const addRecommended = () => {
+    setKind("bingo");
+    setAmount(String(DEFAULT_BALLOTS[side]));
+    addBallots("bingo", DEFAULT_BALLOTS[side]);
+  };
+
+  function addBallots(kind, total) {
     const min = kind === "bingo" ? side * side : 1;
     if (!Number.isInteger(total) || total < min || total > MAX_BALLOTS) {
       setGenMessage(`Escribe una cantidad entre ${min} y ${MAX_BALLOTS}.`);
@@ -101,7 +111,7 @@ const ValuesSection = () => {
       dropExtras && `${extras} quitadas`,
     ].filter(Boolean);
     setGenMessage(done.length ? `Balotas: ${done.join(", ")}.` : "Esas balotas ya estaban agregadas.");
-  };
+  }
 
   const saveValue = (value) => {
     updateBingo((prev) => {
@@ -134,7 +144,7 @@ const ValuesSection = () => {
   return (
     <div className="flex flex-col gap-5">
       <div
-        className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${
+        className={`flex flex-wrap items-start gap-3 sm:flex-nowrap rounded-2xl border px-4 py-3 text-sm ${
           enough
             ? "border-green-200 bg-green-50 text-green-800"
             : "border-amber-200 bg-amber-50 text-amber-900"
@@ -154,6 +164,15 @@ const ValuesSection = () => {
               : "; con exactamente esa cantidad todos los cartones tendrán las mismas balotas. Agrega más para que varíen."
             : `: agrega al menos ${needed - values.length} más para que no queden casillas vacías.`}
         </p>
+        {values.length === 0 && (
+          <button
+            type="button"
+            onClick={addRecommended}
+            className="ml-auto shrink-0 rounded-xl bg-amber-500 px-4 py-2 font-semibold text-white hover:bg-amber-600"
+          >
+            Agregar {DEFAULT_BALLOTS[side]} balotas
+          </button>
+        )}
       </div>
 
       <SectionCard>

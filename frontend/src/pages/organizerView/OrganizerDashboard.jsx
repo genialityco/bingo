@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Dialog, DialogBody, Menu, MenuHandler, MenuList, MenuItem } from "@material-tailwind/react";
 import {
@@ -11,10 +11,15 @@ import {
   CheckIcon,
   DocumentDuplicateIcon,
   TrashIcon,
-  RectangleStackIcon,
+  PlayCircleIcon,
+  StarIcon,
+  WrenchScrewdriverIcon,
 } from "@heroicons/react/24/solid";
 import bingoServices from "../../services/bingoService";
 import bingoTemplateServices from "../../services/bingoTemplateService";
+import bingoFigureServices from "../../services/bingoFigureServices";
+import { CardPreview } from "../../components/Bingo/CardPreview";
+import { classicGame } from "../customizeBingoView/editorUtils";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
 
@@ -24,8 +29,26 @@ const NON_COPYABLE = ["_id", "__v", "creator_id", "is_public", "is_template", "c
 function copyForNew(source, overrides) {
   const copy = { ...source };
   NON_COPYABLE.forEach((k) => delete copy[k]);
+  if (copy.bingo_figure?._id) copy.bingo_figure = copy.bingo_figure._id;
   return { ...copy, ...overrides };
 }
+
+// Figura con la que se gana si el organizador no elige otra: "Cartón lleno" del
+// catálogo en el tamaño del cartón. Sin figura nadie podría ganar.
+async function defaultFigureId(dimensions) {
+  try {
+    const figures = ((await bingoFigureServices.getAllFigures()) || []).filter(
+      (f) => f.format === dimensions && !f.creator_id
+    );
+    return (figures.find((f) => f.title?.startsWith("Cartón lleno")) || figures[0])?._id || null;
+  } catch {
+    return null;
+  }
+}
+
+// Puntos de partida de un bingo nuevo.
+const START_CLASSIC = { kind: "classic" };
+const START_BLANK = { kind: "blank" };
 
 const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -65,12 +88,21 @@ export const OrganizerDashboard = () => {
   const catalog = (templates || []).filter((t) => t.is_public && t.creator_id !== user.uid);
   const shownTemplates = templateTab === "mine" ? myTemplates : catalog;
 
-  const createBingo = async (name, template) => {
-    const payload = template
-      ? copyForNew(template, { name, history_of_ballots: [], capacity: 100 })
-      : { name, capacity: 100, dimensions: "5x5", bingo_values: [], positions_disabled: [] };
+  // start: START_CLASSIC, START_BLANK o { kind: "template", template }.
+  const createBingo = async (name, start) => {
+    const base =
+      start.kind === "template"
+        ? copyForNew(start.template, { history_of_ballots: [] })
+        : start.kind === "classic"
+          ? classicGame()
+          : { dimensions: "5x5", bingo_values: [], positions_disabled: [] };
+    const payload = { ...base, name, capacity: 100 };
+    if (!payload.bingo_figure) {
+      const figure = await defaultFigureId(payload.dimensions);
+      if (figure) payload.bingo_figure = figure;
+    }
     const created = await bingoServices.createBingo(payload, showLoading, hideLoading);
-    navigate(`/organizador/bingos/${created._id}/editar`);
+    navigate(`/organizador/bingos/${created._id}/editar?nuevo=1`);
   };
 
   const saveAsTemplate = async (bingo) => {
@@ -109,13 +141,23 @@ export const OrganizerDashboard = () => {
             <h1 className="text-3xl font-bold text-gray-900">Hola, {userName || "organizador"}</h1>
             <p className="text-gray-600">Crea, configura y dirige tus bingos.</p>
           </div>
-          <button
-            onClick={() => setCreateFrom(null)}
-            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500"
-          >
-            <PlusIcon className="h-5 w-5" />
-            Nuevo bingo
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/prueba"
+              className="flex items-center gap-2 rounded-xl px-4 py-3 font-semibold text-gray-700 hover:bg-gray-200"
+              title="Una partida automática para ver lo que viven tus jugadores"
+            >
+              <PlayCircleIcon className="h-5 w-5 text-amber-500" />
+              Probar como jugador
+            </Link>
+            <button
+              onClick={() => setCreateFrom(null)}
+              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500"
+            >
+              <PlusIcon className="h-5 w-5" />
+              Nuevo bingo
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -135,7 +177,7 @@ export const OrganizerDashboard = () => {
           ) : bingos.length === 0 ? (
             <EmptyState
               title="Aún no tienes bingos"
-              text="Crea tu primer bingo desde cero o a partir de una plantilla del catálogo."
+              text="En un minuto tienes uno listo para jugar: elige el bingo clásico o una plantilla y comparte el código con tus jugadores."
               action={
                 <button
                   onClick={() => setCreateFrom(null)}
@@ -344,22 +386,21 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
 function TemplateCard({ template, editable, onUse, onDelete }) {
   return (
     <article className="flex flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200">
-      <div className="flex items-start gap-3">
-        <span className="rounded-xl bg-indigo-50 p-2.5">
-          <RectangleStackIcon className="h-5 w-5 text-indigo-600" />
-        </span>
+      <div className="flex items-start gap-4">
+        <CardPreview bingo={template} className="w-24 shrink-0" />
         <div className="min-w-0">
-          <h3 className="truncate font-bold text-gray-900">{template.name}</h3>
+          <h3 className="font-bold text-gray-900">{template.name}</h3>
           <p className="text-xs text-gray-500">
-            {template.dimensions} · {template.bingo_values?.length || 0} valores
+            {template.dimensions} · {template.bingo_values?.length || 0} balotas
             {!editable && " · Catálogo"}
           </p>
+          {template.rules && <p className="mt-1 line-clamp-3 text-xs text-gray-600">{template.rules}</p>}
         </div>
       </div>
       <div className={`mt-4 grid gap-2 ${editable ? "grid-cols-3" : "grid-cols-1"}`}>
         <button
           onClick={onUse}
-          className={`rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500 ${editable ? "" : "w-full"}`}
+          className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
         >
           Usar
         </button>
@@ -384,18 +425,21 @@ function TemplateCard({ template, editable, onUse, onDelete }) {
   );
 }
 
-// Crear un bingo: nombre + punto de partida (en blanco o una plantilla).
+// Crear un bingo: nombre + punto de partida, con vista previa del cartón.
+// El bingo clásico (recomendado) queda listo para jugar sin configurar nada.
 function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate }) {
   const [name, setName] = useState("");
-  const [templateId, setTemplateId] = useState("");
+  const [choice, setChoice] = useState("classic"); // "classic" | "blank" | id de plantilla
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const classic = useMemo(() => classicGame(), []);
 
   useEffect(() => {
     if (open) {
       setName("");
       setError("");
-      setTemplateId(initialTemplate?._id || "");
+      setSubmitting(false);
+      setChoice(initialTemplate?._id || "classic");
     }
   }, [open, initialTemplate]);
 
@@ -405,9 +449,11 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
       setError("Ponle un nombre a tu bingo.");
       return;
     }
+    const template = templates.find((t) => t._id === choice);
+    const start = template ? { kind: "template", template } : choice === "blank" ? START_BLANK : START_CLASSIC;
     setSubmitting(true);
     try {
-      await onCreate(name.trim(), templates.find((t) => t._id === templateId) || null);
+      await onCreate(name.trim(), start);
     } catch {
       setError("No se pudo crear el bingo. Inténtalo de nuevo.");
       setSubmitting(false);
@@ -415,45 +461,62 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
   };
 
   return (
-    <Dialog open={open} size="sm" handler={onClose}>
+    <Dialog open={open} size="lg" handler={onClose} className="max-h-[92vh] overflow-y-auto">
       <DialogBody className="p-6">
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div>
             <h2 className="text-xl font-bold text-gray-900">Nuevo bingo</h2>
-            <p className="text-sm text-gray-600">Después podrás configurarlo antes de jugar.</p>
+            <p className="text-sm text-gray-600">Dos pasos: ponle un nombre y elige cómo empezar. Todo se puede cambiar después.</p>
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="new-bingo-name" className="text-sm font-medium text-gray-700">
-              Nombre
+            <label htmlFor="new-bingo-name" className="text-sm font-semibold text-gray-800">
+              1. Nombre del bingo
             </label>
             <input
               id="new-bingo-name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError("");
+              }}
               maxLength={80}
               autoFocus
               placeholder="Ej.: Bingo navideño de la oficina"
               className="rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
             />
           </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium text-gray-700">Empezar desde</legend>
-            <div className="max-h-56 overflow-y-auto flex flex-col gap-2 pr-1">
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold text-gray-800">2. ¿Cómo quieres empezar?</legend>
+            <div className="grid max-h-[46vh] gap-3 overflow-y-auto p-1 sm:grid-cols-2">
               <StartOption
-                checked={templateId === ""}
-                onChange={() => setTemplateId("")}
-                title="En blanco"
-                detail="Cartón de 5x5 sin valores"
+                checked={choice === "classic"}
+                onChange={() => setChoice("classic")}
+                title="Bingo clásico"
+                detail="Listo para jugar: cartón 5x5, 75 balotas B-I-N-G-O y el centro libre."
+                badge="Recomendado"
+                preview={<CardPreview bingo={classic} className="w-20" />}
               />
               {templates.map((t) => (
                 <StartOption
                   key={t._id}
-                  checked={templateId === t._id}
-                  onChange={() => setTemplateId(t._id)}
+                  checked={choice === t._id}
+                  onChange={() => setChoice(t._id)}
                   title={t.name}
-                  detail={`${t.dimensions} · ${t.bingo_values?.length || 0} valores${t.is_public ? " · Catálogo" : ""}`}
+                  detail={t.rules || `${t.dimensions} · ${t.bingo_values?.length || 0} balotas${t.is_public ? " · Catálogo" : ""}`}
+                  preview={<CardPreview bingo={t} className="w-20" />}
                 />
               ))}
+              <StartOption
+                checked={choice === "blank"}
+                onChange={() => setChoice("blank")}
+                title="Desde cero"
+                detail="Para quien quiere armar todo: tamaño, balotas, textos o imágenes."
+                preview={
+                  <span className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-gray-400">
+                    <WrenchScrewdriverIcon className="h-7 w-7" />
+                  </span>
+                }
+              />
             </div>
           </fieldset>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -470,7 +533,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
               disabled={submitting}
               className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
             >
-              {submitting ? "Creando…" : "Crear y configurar"}
+              {submitting ? "Creando…" : "Crear bingo"}
             </button>
           </div>
         </form>
@@ -479,18 +542,25 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
   );
 }
 
-function StartOption({ checked, onChange, title, detail }) {
+function StartOption({ checked, onChange, title, detail, badge, preview }) {
   return (
     <label
-      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${
-        checked ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:bg-gray-50"
+      className={`relative flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 transition focus-within:ring-2 focus-within:ring-indigo-300 ${
+        checked ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
       }`}
     >
-      <input type="radio" name="start-from" checked={checked} onChange={onChange} className="text-indigo-600" />
-      <span>
+      <input type="radio" name="start-from" checked={checked} onChange={onChange} className="sr-only" />
+      <span className="shrink-0">{preview}</span>
+      <span className="min-w-0">
+        {badge && (
+          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+            <StarIcon className="h-3 w-3" /> {badge}
+          </span>
+        )}
         <span className="block font-semibold text-gray-900">{title}</span>
-        <span className="block text-xs text-gray-500">{detail}</span>
+        <span className="line-clamp-3 block text-xs text-gray-600">{detail}</span>
       </span>
+      {checked && <CheckIcon className="absolute right-2 top-2 h-5 w-5 text-indigo-600" />}
     </label>
   );
 }

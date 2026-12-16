@@ -150,7 +150,8 @@ const PresetThumb = ({ preset }) => {
 };
 
 // Estilo predefinido + ajustes finos de la cuadrícula y la fila de letras.
-const GridStyleEditor = ({ appearance, side, updateBingo, setField }) => {
+// advanced = false: solo los estilos predefinidos (vista simple del editor).
+const GridStyleEditor = ({ appearance, side, updateBingo, setField, advanced = true }) => {
   const gs = resolveGridStyle(appearance.grid_style);
   const showLetters = !appearance.header_image || appearance.header_show_letters !== false;
   const activePreset = appearance.grid_style?.preset || (appearance.grid_style ? "custom" : "classic");
@@ -188,7 +189,11 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField }) => {
       <SectionCard>
         <SectionTitle
           title="Estilo del cartón"
-          hint="Elige un punto de partida y ajústalo abajo. Cambia el color de fondo, las casillas, los números y la fila de letras; tus imágenes se mantienen."
+          hint={
+            advanced
+              ? "Elige un punto de partida y ajústalo abajo. Cambia el color de fondo, las casillas, los números y la fila de letras; tus imágenes se mantienen."
+              : "Toca un estilo para aplicarlo. Mira a la derecha cómo lo verán los jugadores."
+          }
         />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {CARD_PRESETS.map((preset) => {
@@ -214,6 +219,8 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField }) => {
         )}
       </SectionCard>
 
+      {advanced && (
+      <>
       <SectionCard>
         <SectionTitle title="Números" hint="Cómo se ven los valores de texto y número de las casillas." />
         <div className="divide-y divide-gray-100">
@@ -360,6 +367,8 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField }) => {
           </div>
         )}
       </SectionCard>
+      </>
+      )}
     </>
   );
 };

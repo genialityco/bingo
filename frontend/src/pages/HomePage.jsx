@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PlayIcon, SparklesIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
+import { PlayIcon, PlayCircleIcon, SparklesIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
 import { useAuth } from "../context/AuthContext";
 import { PageShell } from "../components/PageShell";
 
@@ -27,6 +27,23 @@ export const HomePage = () => {
           Únete a una partida o crea la tuya en minutos.
         </p>
       </div>
+
+      {/* Prueba: una partida automática para entender el juego antes de entrar a una sala */}
+      <Link
+        to="/prueba"
+        className="group mb-6 flex w-full max-w-4xl items-center gap-4 rounded-2xl bg-gradient-to-r from-amber-300 to-orange-400 p-5 text-[#451a03] shadow-2xl shadow-orange-500/20 transition hover:brightness-105 active:scale-[0.99] sm:p-6"
+      >
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/40">
+          <PlayCircleIcon className="h-9 w-9" />
+        </span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-xl font-black sm:text-2xl">¿Primera vez? Prueba un bingo de práctica</span>
+          <span className="block text-sm font-medium text-[#451a03]/80 sm:text-base">
+            Las balotas salen solas y te guiamos paso a paso. Sin registrarte, en 2 minutos.
+          </span>
+        </span>
+        <ArrowRightIcon className="hidden h-7 w-7 shrink-0 transition group-hover:translate-x-1 sm:block" />
+      </Link>
 
       <div className="grid gap-6 md:grid-cols-2 w-full max-w-4xl">
         {/* Jugar */}
