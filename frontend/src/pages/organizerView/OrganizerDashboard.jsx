@@ -14,12 +14,15 @@ import {
   PlayCircleIcon,
   StarIcon,
   WrenchScrewdriverIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/solid";
 import bingoServices from "../../services/bingoService";
 import bingoTemplateServices from "../../services/bingoTemplateService";
 import bingoFigureServices from "../../services/bingoFigureServices";
 import { CardPreview } from "../../components/Bingo/CardPreview";
 import { classicGame } from "../customizeBingoView/editorUtils";
+import assistantService from "../../services/assistantService";
+import { ASSISTANT_EXAMPLES, applyAssistantPatch, toAssistantDraft } from "../customizeBingoView/assistantDraft";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
 
@@ -88,8 +91,9 @@ export const OrganizerDashboard = () => {
   const catalog = (templates || []).filter((t) => t.is_public && t.creator_id !== user.uid);
   const shownTemplates = templateTab === "mine" ? myTemplates : catalog;
 
-  // start: START_CLASSIC, START_BLANK o { kind: "template", template }.
+  // start: START_CLASSIC, START_BLANK, { kind: "template", template } o { kind: "ai", description }.
   const createBingo = async (name, start) => {
+    if (start.kind === "ai") return createWithAssistant(name, start.description);
     const base =
       start.kind === "template"
         ? copyForNew(start.template, { history_of_ballots: [] })
@@ -103,6 +107,29 @@ export const OrganizerDashboard = () => {
     }
     const created = await bingoServices.createBingo(payload, showLoading, hideLoading);
     navigate(`/organizador/bingos/${created._id}/editar?nuevo=1`);
+  };
+
+  // La IA arma la configuración a partir de la descripción; el bingo se crea con ella
+  // y el editor abre el chat para seguir ajustando.
+  const createWithAssistant = async (name, description) => {
+    const empty = { name, dimensions: "5x5", bingo_values: [], positions_disabled: [], bingo_appearance: {} };
+    const { reply, patch, changes } = await assistantService.chat({
+      message: `Quiero crear un bingo llamado «${name}». ${description}`,
+      history: [],
+      draft: toAssistantDraft(empty),
+    });
+    const { figure_id: figure, ...rest } = patch || {};
+    const payload = { ...applyAssistantPatch(empty, rest), capacity: 100 };
+    payload.bingo_figure = figure || (await defaultFigureId(payload.dimensions)) || undefined;
+    const created = await bingoServices.createBingo(payload, showLoading, hideLoading);
+    navigate(`/organizador/bingos/${created._id}/editar?nuevo=1`, {
+      state: {
+        assistant: [
+          { role: "user", text: description },
+          { role: "model", text: reply, changes },
+        ],
+      },
+    });
   };
 
   const saveAsTemplate = async (bingo) => {
@@ -429,7 +456,8 @@ function TemplateCard({ template, editable, onUse, onDelete }) {
 // El bingo clásico (recomendado) queda listo para jugar sin configurar nada.
 function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate }) {
   const [name, setName] = useState("");
-  const [choice, setChoice] = useState("classic"); // "classic" | "blank" | id de plantilla
+  const [choice, setChoice] = useState("classic"); // "classic" | "ai" | "blank" | id de plantilla
+  const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const classic = useMemo(() => classicGame(), []);
@@ -440,6 +468,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
       setError("");
       setSubmitting(false);
       setChoice(initialTemplate?._id || "classic");
+      setDescription("");
     }
   }, [open, initialTemplate]);
 
@@ -449,13 +478,27 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
       setError("Ponle un nombre a tu bingo.");
       return;
     }
+    if (choice === "ai" && description.trim().length < 10) {
+      setError("Cuéntale a la IA un poco más de cómo quieres tu bingo.");
+      return;
+    }
     const template = templates.find((t) => t._id === choice);
-    const start = template ? { kind: "template", template } : choice === "blank" ? START_BLANK : START_CLASSIC;
+    const start = template
+      ? { kind: "template", template }
+      : choice === "ai"
+        ? { kind: "ai", description: description.trim() }
+        : choice === "blank"
+          ? START_BLANK
+          : START_CLASSIC;
     setSubmitting(true);
     try {
       await onCreate(name.trim(), start);
-    } catch {
-      setError("No se pudo crear el bingo. Inténtalo de nuevo.");
+    } catch (e) {
+      setError(
+        choice === "ai"
+          ? `${e?.message || "La IA no pudo armar tu bingo."} Puedes intentarlo de nuevo o elegir otra opción.`
+          : "No se pudo crear el bingo. Inténtalo de nuevo."
+      );
       setSubmitting(false);
     }
   };
@@ -489,6 +532,18 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
             <legend className="mb-2 text-sm font-semibold text-gray-800">2. ¿Cómo quieres empezar?</legend>
             <div className="grid max-h-[46vh] gap-3 overflow-y-auto p-1 sm:grid-cols-2">
               <StartOption
+                checked={choice === "ai"}
+                onChange={() => setChoice("ai")}
+                title="Descríbelo y la IA lo arma"
+                detail="Cuéntale con tus palabras qué bingo quieres: tema, tamaño, estilo. Luego puedes seguir pidiéndole cambios."
+                badge="Nuevo"
+                preview={
+                  <span className="flex h-20 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-white">
+                    <SparklesIcon className="h-9 w-9" />
+                  </span>
+                }
+              />
+              <StartOption
                 checked={choice === "classic"}
                 onChange={() => setChoice("classic")}
                 title="Bingo clásico"
@@ -519,6 +574,37 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
               />
             </div>
           </fieldset>
+          {choice === "ai" && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="new-bingo-description" className="text-sm font-semibold text-gray-800">
+                3. ¿Cómo quieres tu bingo?
+              </label>
+              <textarea
+                id="new-bingo-description"
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  if (error) setError("");
+                }}
+                rows={3}
+                maxLength={1500}
+                placeholder={`Ej.: ${ASSISTANT_EXAMPLES[0]}`}
+                className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:border-indigo-600 focus:ring-indigo-600"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {ASSISTANT_EXAMPLES.slice(1).map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    onClick={() => setDescription(example)}
+                    className="rounded-full bg-indigo-50 px-3 py-1 text-xs text-indigo-800 hover:bg-indigo-100"
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-3">
             <button
@@ -533,7 +619,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
               disabled={submitting}
               className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
             >
-              {submitting ? "Creando…" : "Crear bingo"}
+              {submitting ? (choice === "ai" ? "La IA está armando tu bingo (unos segundos)…" : "Creando…") : "Crear bingo"}
             </button>
           </div>
         </form>
