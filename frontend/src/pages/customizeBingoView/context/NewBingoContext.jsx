@@ -42,9 +42,12 @@ export const NewBingoContextProvider = (props) => {
 
   const markSaved = useCallback(() => setDirty(false), []);
 
+  // Campos que ya se guardaron por su cuenta (p. ej. la figura): no cuentan como cambio pendiente.
+  const patchSaved = useCallback((fields) => setBingo((prev) => ({ ...prev, ...fields })), []);
+
   return (
     <NewBingoContext.Provider
-      value={{ bingo, updateBingo, loadBingo, resetBingo, dirty, markSaved }}
+      value={{ bingo, updateBingo, loadBingo, resetBingo, dirty, markSaved, patchSaved }}
     >
       {props.children}
     </NewBingoContext.Provider>

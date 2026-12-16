@@ -1,7 +1,9 @@
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useState } from "react";
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { NewBingoContext } from "../../context/NewBingoContext";
 import { sideOf } from "../../editorUtils";
 import { PlayerBingoCard } from "../../../playerBingoView/components/PlayerBingoCard";
+import { sampleCard as buildSampleCard } from "../../../../utils/sampleCard";
 import { SectionCard, SectionTitle } from "./SectionCard";
 import GridStyleEditor from "./GridStyleEditor";
 import StageBackgroundCard from "./StageBackgroundCard";
@@ -10,12 +12,14 @@ import CodeStyleCard from "./CodeStyleCard";
 
 const PRESET_COLORS = ["#1e293b", "#4f46e5", "#0891b2", "#16a34a", "#ca8a04", "#dc2626", "#db2777", "#7c3aed"];
 
-// Paso 3: cómo se ve el cartón del jugador.
+// Paso 3: cómo se ve el cartón del jugador. Primero lo esencial (estilo y logo);
+// el resto queda en "Más opciones de diseño" para no abrumar a quien empieza.
 const AppearanceSection = () => {
   const { bingo, updateBingo } = useContext(NewBingoContext);
   const appearance = bingo.bingo_appearance || {};
   const side = sideOf(bingo.dimensions);
   const freeCount = bingo.positions_disabled?.length || 0;
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const setField = (field, value) =>
     updateBingo((prev) => ({
@@ -34,27 +38,55 @@ const AppearanceSection = () => {
     }));
 
   // Cartón de ejemplo con los valores actuales y un par de casillas marcadas.
-  const sampleCard = useMemo(() => {
-    const free = new Map((bingo.positions_disabled || []).map((p) => [p.position, p]));
-    const values = bingo.bingo_values || [];
-    let next = 0;
-    return Array.from({ length: side * side }, (_, i) => {
-      if (free.has(i)) {
-        return { value: "Disabled", default_image: free.get(i).default_image || null, isMarked: true };
-      }
-      const v = values.length ? values[next++ % values.length] : null;
-      return {
-        value: v ? v.carton_value : String(i + 1),
-        type: v ? v.carton_type : "default",
-        isMarked: i === 1 || i === side + 2,
-      };
-    });
-  }, [bingo.bingo_values, bingo.positions_disabled, side]);
+  const sampleCard = useMemo(
+    () =>
+      buildSampleCard({
+        dimensions: bingo.dimensions,
+        bingo_values: bingo.bingo_values,
+        positions_disabled: bingo.positions_disabled,
+      }),
+    [bingo.dimensions, bingo.bingo_values, bingo.positions_disabled]
+  );
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
       <div className="flex flex-col gap-5">
-        <GridStyleEditor appearance={appearance} side={side} updateBingo={updateBingo} setField={setField} />
+        <GridStyleEditor
+          appearance={appearance}
+          side={side}
+          updateBingo={updateBingo}
+          setField={setField}
+          advanced={showAdvanced}
+        />
+
+        {!showAdvanced && (
+          <SectionCard>
+            <SectionTitle
+              title="Logo del evento"
+              hint="Opcional. Una imagen horizontal que aparece arriba del cartón, por ejemplo el logo de tu empresa o evento."
+            />
+            <ImageField
+              label="Encabezado"
+              hint="Se recomienda una imagen más ancha que alta."
+              value={appearance.banner}
+              onChange={(v) => setField("banner", v)}
+              wide
+            />
+          </SectionCard>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          aria-expanded={showAdvanced}
+          className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-gray-400 hover:text-gray-900"
+        >
+          {showAdvanced ? "Ocultar opciones avanzadas" : "Más opciones de diseño (colores, imágenes, fondo de pantalla…)"}
+          <ChevronDownIcon className={`h-4 w-4 transition ${showAdvanced ? "rotate-180" : ""}`} />
+        </button>
+
+        {showAdvanced && (
+        <>
 
         <SectionCard>
           <SectionTitle
@@ -159,6 +191,8 @@ const AppearanceSection = () => {
         <CodeStyleCard appearance={appearance} setField={setField} />
 
         <StageBackgroundCard appearance={appearance} setField={setField} />
+        </>
+        )}
       </div>
 
       <div className="lg:sticky lg:top-40 lg:self-start">

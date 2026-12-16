@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
 import io from "socket.io-client";
 import {
   ArrowPathIcon,
@@ -9,7 +8,7 @@ import {
   ArrowsRightLeftIcon,
   Squares2X2Icon,
 } from "@heroicons/react/24/solid";
-import { shuffle } from "../../utils/AuxiliaryFunctions";
+import { dealCard } from "../../utils/dealCard";
 import bingoServices from "../../services/bingoService";
 import bingoCardboardService from "../../services/bingoCardboardService";
 import { useAuth } from "../../context/AuthContext";
@@ -20,7 +19,7 @@ import { CLAIM } from "../../components/Bingo/ballUtils";
 import { ClaimSpotlight } from "../../components/Bingo/Claims";
 import { MessageDialog } from "./components/MessageDialog";
 import { PlayerBingoCard } from "./components/PlayerBingoCard";
-import { ActivityFeed, DrawnBallots, NowPlaying, Panel, Sheet, Toast } from "./components/GamePanels";
+import { ActivityFeed, BingoButton, DrawnBallots, NowPlaying, Panel, Sheet, Toast } from "./components/GamePanels";
 import { useFitWidth, useFullscreen, useIsMobile } from "./components/useCardLayout";
 import { useGameSounds } from "./components/useGameSounds";
 
@@ -75,7 +74,7 @@ export const PlayerBingoPage = () => {
   // El cartón guarda una copia de los valores: se muestran (y se cantan) los vigentes.
   const bingoCard = useMemo(() => syncCard(savedCard, bingoConfig?.bingo_values), [savedCard, bingoConfig]);
   // Tamaño configurado. El del cartón puede ser otro hasta que el anfitrión reinicie.
-  const [rows, cols] = (bingoConfig?.dimensions || "5x5").split("x").map(Number);
+  const [rows] = (bingoConfig?.dimensions || "5x5").split("x").map(Number);
   const cardSide = bingoCard?.length ? Math.sqrt(bingoCard.length) : rows;
 
   // Interfaz
@@ -215,7 +214,7 @@ export const PlayerBingoPage = () => {
   };
 
   const createNewCardboard = () => {
-    generateBingoCard(bingoConfig._id, bingoConfig.bingo_values, bingoConfig.positions_disabled, rows, cols);
+    generateBingoCard(bingoConfig._id, bingoConfig.bingo_values, bingoConfig.positions_disabled, rows);
     setNeedsCardboardChoice(false);
   };
 
@@ -414,54 +413,8 @@ export const PlayerBingoPage = () => {
     updateMarkSquare(resetMarkedSquares, cardboardId);
   };
 
-  const generateBingoCard = (id, values, positionsDisabled, rows, cols) => {
-    let card = Array.from({ length: rows * cols }, () => ({
-      value: null,
-      _id: null,
-      isMarked: false,
-      default_image: null,
-      type: null,
-    }));
-
-    positionsDisabled.forEach((disabled) => {
-      card[disabled.position] = {
-        ...card[disabled.position],
-        value: "Disabled",
-        default_image: disabled.default_image,
-        marked: true,
-      };
-    });
-
-    let shuffledValues = shuffle(values);
-    let valuesWithPositions = shuffledValues.filter((value) => value.positions.length > 0);
-    let valuesWithoutPositions = shuffledValues.filter((value) => value.positions.length === 0);
-    let assignedValues = new Set();
-
-    valuesWithPositions.forEach((value) => {
-      value.positions.forEach((pos) => {
-        if (pos >= 0 && pos < rows * cols && card[pos].value === null && !assignedValues.has(value.carton_value)) {
-          card[pos] = { ...card[pos], value: value.carton_value, type: value.carton_type, _id: value._id };
-          assignedValues.add(value.carton_value);
-        }
-      });
-    });
-
-    valuesWithoutPositions.forEach((value) => {
-      let availablePositions = card.flatMap((cell, index) => (cell.value === null ? index : []));
-      if (availablePositions.length > 0) {
-        let chosenPosition = availablePositions[Math.floor(Math.random() * availablePositions.length)];
-        if (!assignedValues.has(value.carton_value)) {
-          card[chosenPosition] = {
-            ...card[chosenPosition],
-            value: value.carton_value,
-            type: value.carton_type,
-            _id: value._id,
-          };
-          assignedValues.add(value.carton_value);
-        }
-      }
-    });
-
+  const generateBingoCard = (id, values, positionsDisabled, side) => {
+    const card = dealCard(values, positionsDisabled, side);
     setBingoCard(card);
     saveCardboard(id, card);
   };
@@ -525,7 +478,7 @@ export const PlayerBingoPage = () => {
 
   const changeCardboard = () => {
     if (!window.confirm("¿Cambiar tu cartón por uno nuevo? El actual se reemplaza.")) return;
-    generateBingoCard(bingoConfig._id, bingoConfig.bingo_values, bingoConfig.positions_disabled, rows, cols);
+    generateBingoCard(bingoConfig._id, bingoConfig.bingo_values, bingoConfig.positions_disabled, rows);
     showToast("Tienes un cartón nuevo.", "success", 2000);
   };
 
@@ -587,26 +540,13 @@ export const PlayerBingoPage = () => {
     : "Marca las balotas que salgan y canta al completar la figura.";
 
   const bingoButton = (
-    <motion.button
-      type="button"
+    <BingoButton
       onClick={handleBingoCall}
       disabled={myClaimPending || !bingoCard}
-      whileTap={{ scale: 0.95 }}
-      className={`relative w-full overflow-hidden rounded-2xl font-black uppercase tracking-wide shadow-2xl transition-colors disabled:cursor-not-allowed ${
-        isMobile ? "py-3 text-2xl" : "py-4 text-3xl"
-      } ${
-        myClaimPending
-          ? "bg-white/15 text-white/60"
-          : figureReady
-            ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#451a03] shadow-amber-500/40 ring-4 ring-amber-200/60"
-            : "bg-gradient-to-b from-green-500 to-green-700 text-white shadow-green-900/40"
-      }`}
-    >
-      {figureReady && !myClaimPending && (
-        <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 animate-shine bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-      )}
-      <span className="relative">{myClaimPending ? "Revisando…" : "¡Bingo!"}</span>
-    </motion.button>
+      pending={myClaimPending}
+      ready={figureReady}
+      large={!isMobile}
+    />
   );
 
   const actionClass =

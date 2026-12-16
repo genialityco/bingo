@@ -1,22 +1,28 @@
 import { useContext, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Squares2X2Icon,
   HashtagIcon,
   PaintBrushIcon,
   TrophyIcon,
   ExclamationTriangleIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  PlayIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 
 import bingoServices from "../../services/bingoService";
 import bingoTemplateServices from "../../services/bingoTemplateService";
+import bingoFigureServices from "../../services/bingoFigureServices";
 import { NewBingoContext } from "./context/NewBingoContext";
 import { useLoading } from "../../context/LoadingContext";
 import {
   handleAppearanceImageUploads,
   handleBingoValuesImageUploads,
 } from "../../utils/imageUploadHelpers";
-import { playableCells } from "./editorUtils";
+import { figureId, playableCells } from "./editorUtils";
 
 import { CustomBingoViewHeader } from "./components/CustomBingoViewHeader";
 import CardSection from "./components/sections/CardSection";
@@ -34,11 +40,15 @@ const pickEditable = (bingo) =>
 // Editor de una sala (/organizador/bingos/:id/editar) o de una plantilla
 // (/organizador/plantillas/:id/editar, /organizador/plantillas/nueva).
 const CustomizeBingo = ({ isTemplate = false }) => {
-  const { bingo, loadBingo, resetBingo, dirty, markSaved } = useContext(NewBingoContext);
+  const { bingo, loadBingo, resetBingo, dirty, markSaved, patchSaved } = useContext(NewBingoContext);
   const { showLoading, hideLoading } = useLoading();
   const { bingoId } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isNew = !bingoId;
+  // Recién creado desde el panel: se muestra una bienvenida con los siguientes pasos.
+  const justCreated = !isTemplate && searchParams.get("nuevo") === "1";
+  const dismissWelcome = () => setSearchParams({}, { replace: true });
 
   const [section, setSection] = useState("carton");
   const [loaded, setLoaded] = useState(isNew);
@@ -93,7 +103,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
     if (!bingo.name?.trim()) {
       setNameError("El nombre es obligatorio.");
       setSection("carton");
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -107,7 +117,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
         await bingoTemplateServices.createTemplate(payload);
         markSaved();
         navigate("/organizador");
-        return;
+        return true;
       }
       let saved;
       if (isTemplate) {
@@ -118,7 +128,19 @@ const CustomizeBingo = ({ isTemplate = false }) => {
       // Quedarse con las URLs subidas para no volver a subir las imágenes.
       // Y con los _id que el servidor dio a los valores nuevos: sin ellos, el siguiente
       // guardado crearía otros y los cartones ya repartidos apuntarían a balotas inexistentes.
-      loadBingo({ ...bingo, ...payload, bingo_values: saved?.data?.bingo_values || payload.bingo_values });
+      loadBingo({
+        ...bingo,
+        ...payload,
+        bingo_values: saved?.data?.bingo_values || payload.bingo_values,
+      });
+      // Al cambiar el tamaño el servidor reemplaza la figura por la del tamaño nuevo (o ninguna).
+      // La respuesta trae solo su id: se pide la figura para mostrar su nombre.
+      if (!isTemplate && saved?.data) {
+        const savedFigure = saved.data.bingo_figure ? String(saved.data.bingo_figure) : null;
+        if (savedFigure !== figureId(bingo.bingo_figure)) {
+          patchSaved({ bingo_figure: savedFigure && (await bingoFigureServices.getFigureById(savedFigure).catch(() => null)) });
+        }
+      }
       const playing = !isTemplate && saved?.data?.history_of_ballots?.length > 0;
       notify(
         "green",
@@ -127,9 +149,11 @@ const CustomizeBingo = ({ isTemplate = false }) => {
           : "Cambios guardados",
         playing ? 7000 : undefined
       );
+      return true;
     } catch (error) {
       console.error("Error al guardar el bingo", error);
       notify("red", "No se pudieron guardar los cambios. Intenta de nuevo.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -150,9 +174,30 @@ const CustomizeBingo = ({ isTemplate = false }) => {
     }
   };
 
+  // Ir a jugar: guarda antes lo pendiente (nadie pierde cambios por no ver el botón Guardar)
+  // y avisa si faltan balotas o figura.
+  const handlePlay = async () => {
+    const needed = playableCells(bingo);
+    const count = bingo.bingo_values?.length || 0;
+    if (count < needed) {
+      setSection("valores");
+      if (
+        !window.confirm(
+          `Tu bingo tiene ${count} balotas y cada cartón necesita ${needed}: algunas casillas quedarán vacías. ¿Ir a jugar de todas formas?`
+        )
+      ) {
+        return;
+      }
+    }
+    if (dirty && !(await handleSave())) return;
+    navigate(`/organizador/bingos/${bingoId}/jugar`);
+  };
+
   const values = bingo.bingo_values?.length || 0;
   const freeCells = bingo.positions_disabled?.length || 0;
   const missingValues = values < playableCells(bingo);
+  const figureTitle = typeof bingo.bingo_figure === "object" ? bingo.bingo_figure?.title : "";
+  const ready = !missingValues && !!figureTitle;
   const hasCustomLook = Object.entries(bingo.bingo_appearance || {}).some(
     ([k, v]) => k !== "_id" && v
   );
@@ -175,16 +220,26 @@ const CustomizeBingo = ({ isTemplate = false }) => {
     {
       id: "apariencia",
       label: "Apariencia",
-      summary: hasCustomLook ? "Personalizada" : "Por defecto",
+      summary: hasCustomLook ? "Personalizada" : "Opcional",
       icon: PaintBrushIcon,
+      optional: true,
     },
     {
       id: "figuras",
       label: "Figuras",
-      summary: "Para ganar",
+      summary: isTemplate ? "Opcional" : figureTitle || "Sin figura",
       icon: TrophyIcon,
+      optional: isTemplate,
+      warn: !isTemplate && !figureTitle,
     },
   ];
+  const stepIndex = sections.findIndex((s) => s.id === section);
+  const prevStep = sections[stepIndex - 1];
+  const nextStep = sections[stepIndex + 1];
+  const goTo = (id) => {
+    setSection(id);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-gray-50">
@@ -192,11 +247,11 @@ const CustomizeBingo = ({ isTemplate = false }) => {
         name={bingo.name}
         isTemplate={isTemplate}
         isNew={isNew}
-        bingoId={bingoId}
         saving={saving}
         dirty={dirty}
         onSave={handleSave}
         onDelete={handleDelete}
+        onPlay={handlePlay}
       />
 
       {toast && (
@@ -216,6 +271,58 @@ const CustomizeBingo = ({ isTemplate = false }) => {
         ) : !loaded ? (
           <p className="py-16 text-center text-gray-500">Cargando…</p>
         ) : (
+          <>
+          {justCreated && (
+            <div className="mb-6 flex items-start gap-4 rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
+              <CheckCircleIcon className="mt-0.5 h-7 w-7 shrink-0 text-green-600" />
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-bold">
+                  {ready ? "¡Tu bingo está listo para jugar!" : "¡Tu bingo está creado!"}
+                </p>
+                <p className="mt-1 text-sm">
+                  {ready
+                    ? `Ya tiene ${values} balotas y se gana con «${figureTitle}». Puedes ir directo a jugar, o recorrer los pasos de la izquierda para cambiar el diseño, las balotas o la figura.`
+                    : missingValues
+                      ? "Sigue los pasos de la izquierda. Lo único obligatorio es agregar las balotas (paso 2); el resto es opcional."
+                      : "Elige con qué figura se gana en el paso 4 y ya puedes jugar."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {ready ? (
+                    <button
+                      type="button"
+                      onClick={handlePlay}
+                      className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+                    >
+                      <PlayIcon className="h-4 w-4" /> Ir a jugar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => goTo(missingValues ? "valores" : "figuras")}
+                      className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+                    >
+                      {missingValues ? "Agregar balotas" : "Elegir figura"} <ArrowRightIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => goTo("apariencia")}
+                    className="rounded-xl border border-green-300 bg-white px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-100"
+                  >
+                    Personalizar el diseño
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={dismissWelcome}
+                aria-label="Cerrar"
+                className="rounded-lg p-1.5 text-green-700 hover:bg-green-100"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+            </div>
+          )}
           <div className="flex flex-col gap-6 lg:flex-row">
             <nav className="lg:w-56 lg:shrink-0" aria-label="Secciones del editor">
               <ol className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-40 lg:flex-col lg:overflow-visible">
@@ -261,9 +368,56 @@ const CustomizeBingo = ({ isTemplate = false }) => {
               {section === "carton" && <CardSection nameError={nameError} />}
               {section === "valores" && <ValuesSection />}
               {section === "apariencia" && <AppearanceSection />}
-              {section === "figuras" && <FiguresBingo />}
+              {section === "figuras" && <FiguresBingo isTemplate={isTemplate} bingoId={bingoId} />}
+
+              {/* Navegación paso a paso */}
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
+                {prevStep ? (
+                  <button
+                    type="button"
+                    onClick={() => goTo(prevStep.id)}
+                    className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+                  >
+                    <ArrowLeftIcon className="h-4 w-4" /> {prevStep.label}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {nextStep ? (
+                  <button
+                    type="button"
+                    onClick={() => goTo(nextStep.id)}
+                    className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+                  >
+                    Siguiente: {nextStep.label}
+                    {nextStep.optional && <span className="font-normal text-indigo-200">(opcional)</span>}
+                    <ArrowRightIcon className="h-4 w-4" />
+                  </button>
+                ) : isTemplate || isNew ? (
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={saving || (!isNew && !dirty)}
+                    className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  >
+                    <CheckCircleIcon className="h-4 w-4" />
+                    {isNew ? "Crear plantilla" : dirty ? "Guardar plantilla" : "Plantilla guardada"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handlePlay}
+                    disabled={saving}
+                    className="flex items-center gap-1.5 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                  >
+                    <PlayIcon className="h-4 w-4" />
+                    {dirty ? "Guardar e ir a jugar" : "Ir a jugar"}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
+          </>
         )}
       </div>
     </div>

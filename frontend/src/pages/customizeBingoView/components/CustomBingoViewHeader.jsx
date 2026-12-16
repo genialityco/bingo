@@ -7,18 +7,18 @@ import {
 } from "@heroicons/react/24/solid";
 
 // Encabezado del editor: volver al panel, título, estado y acciones.
-// - Sala: Guardar, Jugar y Eliminar.
+// - Sala: Guardar, Jugar (guarda antes si hay cambios) y Eliminar.
 // - Plantilla existente: Guardar y Eliminar.
 // - Plantilla nueva: Crear plantilla.
 export const CustomBingoViewHeader = ({
   name,
   isTemplate,
   isNew,
-  bingoId,
   saving,
   dirty,
   onSave,
   onDelete,
+  onPlay,
 }) => {
   const kind = isTemplate ? "plantilla" : "bingo";
 
@@ -78,13 +78,15 @@ export const CustomBingoViewHeader = ({
             {saving ? "Guardando…" : isNew ? "Crear plantilla" : "Guardar"}
           </button>
           {!isTemplate && !isNew && (
-            <Link
-              to={`/organizador/bingos/${bingoId}/jugar`}
-              onClick={confirmLeave}
-              className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-500"
+            <button
+              type="button"
+              onClick={onPlay}
+              disabled={saving}
+              title={dirty ? "Guarda los cambios y abre la pantalla de juego" : "Abrir la pantalla de juego"}
+              className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-50"
             >
-              <PlayIcon className="h-4 w-4" /> Jugar
-            </Link>
+              <PlayIcon className="h-4 w-4" /> {dirty ? "Guardar y jugar" : "Jugar"}
+            </button>
           )}
         </div>
       </div>
