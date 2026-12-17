@@ -39,7 +39,7 @@ const Burst = ({ color, size }) => {
             height: p.s,
             marginLeft: -p.s / 2,
             marginTop: -p.s / 2,
-            backgroundColor: i % 2 ? color : "#fde68a",
+            backgroundColor: i % 2 ? color : "#FBC27D",
           }}
           initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
           animate={{ x: p.x, y: p.y, opacity: 0, scale: 0.3 }}
@@ -325,7 +325,7 @@ export const DrawStage = ({
         onClick={draw}
         disabled={finished || empty}
         aria-busy={shuffling}
-        className={`group relative flex items-center gap-3 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-10 py-4 text-xl font-black uppercase tracking-wide text-[#451a03] shadow-[0_8px_0_#b45309,0_18px_30px_rgba(0,0,0,.4)] transition active:translate-y-1 active:shadow-[0_4px_0_#b45309,0_10px_20px_rgba(0,0,0,.4)] disabled:cursor-not-allowed disabled:from-gray-500 disabled:to-gray-600 disabled:text-gray-300 disabled:shadow-[0_8px_0_#334155] ${shuffling ? "animate-pulse" : ""}`}
+        className={`group relative flex items-center gap-3 rounded-2xl bg-brand px-10 py-4 font-display text-lg font-extrabold uppercase text-ink-950 shadow-[0_8px_0_#b4640b,0_18px_30px_rgba(0,0,0,.4)] transition active:translate-y-1 hover:bg-brand-light active:shadow-[0_4px_0_#b4640b,0_10px_20px_rgba(0,0,0,.4)] disabled:cursor-not-allowed disabled:bg-ink-500 disabled:text-mist disabled:shadow-[0_8px_0_#272A38] ${shuffling ? "animate-pulse" : ""}`}
       >
         {empty ? "Sin balotas" : finished ? "Ya salieron todas" : shuffling ? "Sorteando…" : "Sacar balota"}
         {!finished && !empty && !shuffling && (

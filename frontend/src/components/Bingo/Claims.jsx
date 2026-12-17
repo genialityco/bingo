@@ -11,7 +11,7 @@ const VALIDATION_MS = 10000;
 export const claimKey = (claim) => claim.cardboardCode || claim.user;
 
 const STATUS_UI = {
-  [CLAIM.VALIDATING]: { label: "Validando", className: "bg-amber-400/15 text-amber-300 ring-amber-400/30" },
+  [CLAIM.VALIDATING]: { label: "Validando", className: "bg-brand/15 text-brand ring-brand/30" },
   [CLAIM.WINNER]: { label: "Ganador", className: "bg-green-400/15 text-green-300 ring-green-400/30" },
   [CLAIM.NOT_YET]: { label: "Aún no", className: "bg-red-400/15 text-red-300 ring-red-400/30" },
 };
@@ -38,11 +38,11 @@ export const ClaimsList = ({ claims, onView }) => {
               animate={{ opacity: 1, x: 0 }}
               className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2"
             >
-              {c.status === CLAIM.WINNER && <TrophyIcon className="h-5 w-5 shrink-0 text-amber-300" />}
+              {c.status === CLAIM.WINNER && <TrophyIcon className="h-5 w-5 shrink-0 text-brand" />}
               <span className="min-w-0 flex-1 truncate font-semibold text-white">{c.user}</span>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${ui.className}`}>
                 {c.status === CLAIM.VALIDATING && (
-                  <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-amber-300 align-middle" />
+                  <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-brand align-middle" />
                 )}
                 {ui.label}
               </span>
@@ -105,7 +105,7 @@ export const ClaimSpotlight = ({
       <button
         type="button"
         onClick={onClose}
-        className="rounded-xl bg-white px-5 py-2.5 font-semibold text-gray-900 hover:bg-white/90"
+        className="k-btn px-5 py-2.5"
       >
         {claim.status === CLAIM.VALIDATING ? "Ocultar" : "Seguir jugando"}
       </button>
@@ -120,7 +120,7 @@ export const ClaimSpotlight = ({
           role="dialog"
           aria-label="Resultado del bingo"
           className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden ${
-            isWinner ? "bg-[#0a0e1f]/95" : "bg-[#0a0e1f]/80 backdrop-blur-sm"
+            isWinner ? "bg-ink-950/95" : "bg-ink-950/80 backdrop-blur-sm"
           }`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -140,7 +140,7 @@ export const ClaimSpotlight = ({
           ) : (
             <motion.div
               key={`${claimKey(claim)}-${claim.status}`}
-              className="relative mx-4 w-full max-w-2xl rounded-3xl bg-gradient-to-b from-[#1e2547] to-[#0f1430] px-8 py-10 text-center shadow-2xl ring-1 ring-white/10"
+              className="relative mx-4 w-full max-w-2xl rounded-3xl bg-gradient-to-b from-ink-800 to-ink-900 px-8 py-10 text-center shadow-2xl ring-1 ring-white/10"
               initial={{ scale: 0.6, y: 40, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               transition={{ type: "spring", stiffness: 220, damping: 18 }}
@@ -148,7 +148,7 @@ export const ClaimSpotlight = ({
               {claim.status === CLAIM.VALIDATING && (
                 <>
                   <motion.p
-                    className="bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400 bg-clip-text text-7xl font-black uppercase tracking-tight text-transparent sm:text-8xl"
+                    className="bg-gradient-to-r from-brand-light via-brand to-brand bg-clip-text text-7xl font-black uppercase tracking-tight text-transparent sm:text-8xl"
                     animate={{ scale: [1, 1.06, 1] }}
                     transition={{ duration: 0.9, repeat: Infinity }}
                   >
@@ -166,7 +166,7 @@ export const ClaimSpotlight = ({
                   <p className="mt-1 text-white/60">{isMe ? "Estamos revisando tu cartón…" : "Revisando el cartón…"}</p>
                   <div className="mx-auto mt-6 h-2 max-w-md overflow-hidden rounded-full bg-white/10">
                     <motion.div
-                      className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-500"
+                      className="h-full rounded-full bg-gradient-to-r from-brand-light to-brand"
                       initial={{ width: "0%" }}
                       animate={{ width: "100%" }}
                       transition={{ duration: validationMs / 1000, ease: "linear" }}

@@ -1,3 +1,5 @@
+import { KINEMO_STYLE } from "../../utils/cardTheme";
+
 // Utilidades compartidas por las secciones del editor de bingos.
 
 export const SIZES = ["3x3", "4x4", "5x5"];
@@ -70,9 +72,14 @@ export const letterPositions = (v, side, freeCells = []) => {
 // B-I-N-G-O (cada número solo en su columna). Punto de partida recomendado.
 export const classicGame = () => ({
   dimensions: "5x5",
-  positions_disabled: [{ position: 12, default_image: "" }],
+  positions_disabled: [{ position: 12, default_image: "/kinemo/isotipo-kinemo.svg" }],
   bingo_values: buildBallots("bingo", 75, 5, [12]),
-  bingo_appearance: { free_cell_text: "Libre" },
+  bingo_appearance: {
+    background_color: "#12151F",
+    banner: "/kinemo/carton-banner.svg",
+    footer: "/kinemo/carton-pie.svg",
+    grid_style: { ...KINEMO_STYLE },
+  },
 });
 
 // Balota creada con "Agregar balotas" (25, B7…), no una personalizada.

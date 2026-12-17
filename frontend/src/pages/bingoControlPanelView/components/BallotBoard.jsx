@@ -42,7 +42,7 @@ const useBestGrid = (count) => {
 
 // Aro dorado: la última balota brilla y las dos anteriores dejan una estela.
 const trailStyle = (rank, color) => {
-  if (rank === 0) return { boxShadow: `0 0 0 3px #fde68a, 0 0 22px 4px ${color}` };
+  if (rank === 0) return { boxShadow: `0 0 0 3px #FBC27D, 0 0 22px 4px ${color}` };
   if (rank === 1) return { boxShadow: "0 0 0 2px rgba(253,230,138,.55)" };
   if (rank === 2) return { boxShadow: "0 0 0 2px rgba(253,230,138,.25)" };
   return undefined;

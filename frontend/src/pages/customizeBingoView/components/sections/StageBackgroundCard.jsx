@@ -56,7 +56,7 @@ const StageBackgroundCard = ({ appearance, setField }) => {
 
   const tileClass = (active) =>
     `flex flex-col gap-1.5 rounded-xl border-2 p-1.5 text-left transition ${
-      active ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:border-gray-300"
+      active ? "border-brand bg-brand/10" : "border-ink-600 hover:border-mist"
     }`;
 
   return (
@@ -75,18 +75,18 @@ const StageBackgroundCard = ({ appearance, setField }) => {
             className={tileClass(image === opt.value)}
           >
             <StageThumb appearance={{ ...appearance, stage_background: opt.value, stage_overlay: overlay }} />
-            <span className="px-0.5 text-sm font-semibold text-gray-900">{opt.label}</span>
+            <span className="px-0.5 text-sm font-semibold text-white">{opt.label}</span>
           </button>
         ))}
         <label className={`cursor-pointer ${tileClass(isCustom)}`}>
           {isCustom ? (
             <StageThumb appearance={{ ...appearance, stage_background: image, stage_overlay: overlay }} />
           ) : (
-            <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-300 bg-gray-50 text-gray-500">
+            <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-ink-500 bg-ink-900 text-mist">
               <ArrowUpTrayIcon className="h-5 w-5" />
             </div>
           )}
-          <span className="px-0.5 text-sm font-semibold text-gray-900">
+          <span className="px-0.5 text-sm font-semibold text-white">
             {isCustom ? "Tu imagen · cambiar" : "Subir imagen"}
           </span>
           <input type="file" accept="image/*" className="hidden" onChange={onFile} />
@@ -96,8 +96,8 @@ const StageBackgroundCard = ({ appearance, setField }) => {
       {image && (
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-semibold text-gray-900">Oscurecer la imagen</p>
-            <p className="text-sm text-gray-500">Más oscuro = balotas y textos más legibles.</p>
+            <p className="font-semibold text-white">Oscurecer la imagen</p>
+            <p className="text-sm text-mist">Más oscuro = balotas y textos más legibles.</p>
           </div>
           <label className="flex items-center gap-3">
             <input
@@ -107,9 +107,9 @@ const StageBackgroundCard = ({ appearance, setField }) => {
               step={0.05}
               value={overlay}
               onChange={(e) => setField("stage_overlay", Number(e.target.value))}
-              className="w-40 accent-indigo-600"
+              className="w-40 accent-brand"
             />
-            <span className="w-10 text-right text-sm tabular-nums text-gray-600">{Math.round(overlay * 100)}%</span>
+            <span className="w-10 text-right text-sm tabular-nums text-mist">{Math.round(overlay * 100)}%</span>
           </label>
         </div>
       )}
@@ -135,9 +135,9 @@ const BrandLogos = ({ appearance, setField }) => {
 
   const slots = Math.min(logos.length + 1, MAX_LOGOS);
   return (
-    <div className="mt-6 border-t border-gray-100 pt-5">
-      <p className="font-semibold text-gray-900">Logos de la marca</p>
-      <p className="text-sm text-gray-500">
+    <div className="mt-6 border-t border-ink-600 pt-5">
+      <p className="font-semibold text-white">Logos de la marca</p>
+      <p className="text-sm text-mist">
         Hasta 3 logos a los lados de la balota (el primero a la izquierda, el segundo a la derecha y el tercero debajo
         del primero). Mejor imágenes PNG con fondo transparente.
       </p>
@@ -146,14 +146,14 @@ const BrandLogos = ({ appearance, setField }) => {
           <span key={i} className="relative">
             <label
               title={logos[i] ? "Cambiar logo" : "Subir logo"}
-              className={`flex h-20 w-28 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed p-2 hover:border-gray-400 ${
-                appearance.stage_logos_plate || !logos[i] ? "border-gray-300 bg-gray-50" : "border-gray-700 bg-gray-900"
+              className={`flex h-20 w-28 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed p-2 hover:border-mist ${
+                appearance.stage_logos_plate || !logos[i] ? "border-ink-500 bg-ink-900" : "border-ink-500 bg-ink-950"
               }`}
             >
               {logos[i] ? (
                 <img src={logos[i]} alt={`Logo ${i + 1}`} className="max-h-full max-w-full object-contain" />
               ) : (
-                <span className="flex flex-col items-center gap-1 text-xs text-gray-500">
+                <span className="flex flex-col items-center gap-1 text-xs text-mist">
                   <PhotoIcon className="h-5 w-5" />
                   Logo {i + 1}
                 </span>
@@ -165,7 +165,7 @@ const BrandLogos = ({ appearance, setField }) => {
                 type="button"
                 onClick={() => setLogos(logos.filter((_, j) => j !== i))}
                 aria-label={`Quitar logo ${i + 1}`}
-                className="absolute -right-1.5 -top-1.5 rounded-full bg-gray-700 p-0.5 text-white hover:bg-red-600"
+                className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-500 p-0.5 text-white hover:bg-red-600"
               >
                 <XMarkIcon className="h-3.5 w-3.5" />
               </button>
@@ -176,8 +176,8 @@ const BrandLogos = ({ appearance, setField }) => {
       {logos.length > 0 && (
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-semibold text-gray-900">Fondo de los logos</p>
-            <p className="text-sm text-gray-500">Usa la placa blanca si tus logos son oscuros y no se ven.</p>
+            <p className="font-semibold text-white">Fondo de los logos</p>
+            <p className="text-sm text-mist">Usa la placa blanca si tus logos son oscuros y no se ven.</p>
           </div>
           <Segmented
             size="sm"

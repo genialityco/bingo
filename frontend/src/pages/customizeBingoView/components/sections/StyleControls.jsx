@@ -8,8 +8,8 @@ export const Field = ({ label, hint, children, stacked = false }) => (
     }`}
   >
     <div className="min-w-0">
-      <p className="font-semibold text-gray-900">{label}</p>
-      {hint && <p className="text-sm text-gray-500">{hint}</p>}
+      <p className="font-semibold text-white">{label}</p>
+      {hint && <p className="text-sm text-mist">{hint}</p>}
     </div>
     <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>
   </div>
@@ -21,7 +21,7 @@ export const ColorInput = ({ value, onChange, label }) => (
     value={value}
     onChange={(e) => onChange(e.target.value)}
     aria-label={label}
-    className="h-9 w-9 cursor-pointer rounded-lg border border-gray-300 bg-white p-0.5"
+    className="h-9 w-9 cursor-pointer rounded-lg border border-ink-500 bg-ink-800 p-0.5"
   />
 );
 
@@ -35,9 +35,9 @@ export const Slider = ({ value, min, max, step = 1, onChange, unit = "px", label
       step={step}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
-      className="w-36 accent-indigo-600"
+      className="w-36 accent-brand"
     />
-    <span className="w-12 text-right text-sm tabular-nums text-gray-600">
+    <span className="w-12 text-right text-sm tabular-nums text-mist">
       {unit === "%" ? `${Math.round(value * 100)}%` : `${value}${unit}`}
     </span>
   </label>

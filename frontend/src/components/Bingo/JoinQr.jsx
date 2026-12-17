@@ -23,7 +23,7 @@ export const JoinQrScreen = ({ url, code, host, onClose }) => {
       aria-modal="true"
       aria-label="Entrar a la sala"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-[#0a0e1f]/95 p-6 text-center text-white lg:flex-row lg:gap-16"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-ink-950/95 p-6 text-center text-white lg:flex-row lg:gap-16"
     >
       <button
         type="button"
@@ -47,7 +47,7 @@ export const JoinQrScreen = ({ url, code, host, onClose }) => {
         <p className="mt-6 text-lg text-white/60">o entra en</p>
         <p className="text-2xl font-bold sm:text-3xl">{host}/jugar</p>
         <p className="mt-4 text-lg text-white/60">con el código</p>
-        <p className="font-mono text-5xl font-black tracking-[0.15em] text-amber-300 sm:text-7xl">{code}</p>
+        <p className="font-mono text-5xl font-black tracking-[0.15em] text-brand sm:text-7xl">{code}</p>
       </div>
     </div>,
     document.body

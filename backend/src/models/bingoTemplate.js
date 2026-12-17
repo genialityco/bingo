@@ -1,22 +1,21 @@
 import mongoose from "mongoose";
 import { gridStyleSchema } from "./gridStyle";
 import { codeStyleSchema } from "./codeStyle";
+import { DEFAULT_BANNER, DEFAULT_CARD_COLOR, DEFAULT_FOOTER } from "./brandDefaults";
 
 const { Schema, Types } = mongoose;
 
 // Subesquemas
 const bingoAppearanceSchema = new Schema({
-  background_color: { type: String, default: "#00bcd4" },
+  background_color: { type: String, default: DEFAULT_CARD_COLOR },
   background_image: { type: String, default: null },
   banner: {
     type: String,
-    default:
-      "https://firebasestorage.googleapis.com/v0/b/eviusauth.appspot.com/o/template%2FbingoHeader.png?alt=media&token=973f45a2-deab-42f4-9479-546d9a0315aa",
+    default: DEFAULT_BANNER,
   },
   footer: {
     type: String,
-    default:
-      "https://firebasestorage.googleapis.com/v0/b/eviusauth.appspot.com/o/template%2FbingoFooter.png?alt=media&token=08c9bac6-563d-419a-b207-d2dd2846ba1d",
+    default: DEFAULT_FOOTER,
   },
   dial_image: { type: String, default: null },
   // Imagen o texto de las celdas libres (tienen prioridad sobre positions_disabled[].default_image).

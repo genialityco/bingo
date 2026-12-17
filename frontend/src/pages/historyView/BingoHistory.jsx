@@ -15,18 +15,18 @@ const time = (d) =>
   d ? new Date(d).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-const Empty = ({ children }) => <p className="py-10 text-center text-sm text-gray-500">{children}</p>;
+const Empty = ({ children }) => <p className="py-10 text-center text-sm text-mist">{children}</p>;
 
 // Balotas en el orden en que salieron.
 const Ballots = ({ ballots }) => (
   <ol className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
     {ballots.map((b, i) => (
-      <li key={i} className="flex min-w-0 items-center gap-2 rounded-xl bg-gray-50 px-2.5 py-2">
-        <span className="w-5 shrink-0 text-right text-xs tabular-nums text-gray-400">{i + 1}</span>
+      <li key={i} className="flex min-w-0 items-center gap-2 rounded-xl bg-ink-900 px-2.5 py-2">
+        <span className="w-5 shrink-0 text-right text-xs tabular-nums text-mist">{i + 1}</span>
         <div className="min-w-0">
           <MiniBallot ballot={{ _id: b.value_id, ballot_value: b.value || "?", ballot_type: b.type }} size={38} />
         </div>
-        {b.drawn_at && <span className="shrink-0 text-[11px] tabular-nums text-gray-500">{time(b.drawn_at)}</span>}
+        {b.drawn_at && <span className="shrink-0 text-[11px] tabular-nums text-mist">{time(b.drawn_at)}</span>}
       </li>
     ))}
   </ol>
@@ -34,7 +34,7 @@ const Ballots = ({ ballots }) => (
 
 const Claims = ({ claims, onView }) =>
   claims.length ? (
-    <ul className="divide-y divide-gray-100">
+    <ul className="divide-y divide-ink-600">
       {claims.map((c) => (
         <li key={c._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
           {c.figure?.image && (
@@ -42,19 +42,19 @@ const Claims = ({ claims, onView }) =>
               src={c.figure.image}
               alt={c.figure.title}
               title={c.figure.title}
-              className="h-10 w-10 rounded-lg border border-gray-200 object-contain p-0.5"
+              className="h-10 w-10 rounded-lg border border-ink-600 object-contain p-0.5"
             />
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold text-gray-900">{c.playerName}</p>
-            <p className="text-xs text-gray-500">
+            <p className="truncate font-semibold text-white">{c.playerName}</p>
+            <p className="text-xs text-mist">
               {time(c.created_at)} · con {plural(c.ballots_drawn, "balota", "balotas")}
               {c.figure?.title && ` · ${c.figure.title}`}
             </p>
           </div>
           <span
             className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-              c.winner ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
+              c.winner ? "bg-green-500/20 text-green-200" : "bg-ink-700 text-mist"
             }`}
           >
             {c.winner && <TrophyIcon className="h-3.5 w-3.5" />}
@@ -64,7 +64,7 @@ const Claims = ({ claims, onView }) =>
             <button
               type="button"
               onClick={() => onView(c.cardboard_code, c)}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-lg border border-ink-500 px-3 py-1.5 text-sm font-semibold text-gray-200 hover:bg-white/5"
             >
               Ver cartón
             </button>
@@ -87,14 +87,14 @@ const Cards = ({ cards, claims, onView }) => {
   return (
     <>
       <label className="relative mb-4 block max-w-sm">
-        <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+        <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-mist" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por jugador o código"
           aria-label="Buscar cartón"
-          className="w-full rounded-xl border border-gray-300 py-2 pl-10 pr-3 focus:border-indigo-600 focus:ring-indigo-600"
+          className="w-full rounded-xl border border-ink-500 py-2 pl-10 pr-3 focus:border-brand focus:ring-brand"
         />
       </label>
       <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -103,13 +103,13 @@ const Cards = ({ cards, claims, onView }) => {
             <button
               type="button"
               onClick={() => onView(c.cardboard_code)}
-              className="flex w-full items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-left hover:border-gray-300 hover:bg-gray-50"
+              className="flex w-full items-center gap-2 rounded-xl border border-ink-600 px-3 py-2 text-left hover:border-mist hover:bg-white/5"
             >
-              <span className="min-w-0 flex-1 truncate font-semibold text-gray-900">{c.playerName}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold text-white">{c.playerName}</span>
               {winners.has(c.cardboard_code) && (
-                <TrophyIcon className="h-4 w-4 shrink-0 text-amber-500" aria-label="Ganador" />
+                <TrophyIcon className="h-4 w-4 shrink-0 text-brand" aria-label="Ganador" />
               )}
-              <span className="shrink-0 font-mono text-sm text-gray-500">{c.cardboard_code}</span>
+              <span className="shrink-0 font-mono text-sm text-mist">{c.cardboard_code}</span>
             </button>
           </li>
         ))}
@@ -119,7 +119,7 @@ const Cards = ({ cards, claims, onView }) => {
         <button
           type="button"
           onClick={() => setLimit((l) => l + CARDS_PAGE)}
-          className="mx-auto mt-4 block rounded-xl px-4 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+          className="mx-auto mt-4 block rounded-xl px-4 py-2 text-sm font-semibold text-brand hover:bg-brand/10"
         >
           Mostrar más ({found.length - limit})
         </button>
@@ -197,26 +197,26 @@ export const BingoHistory = () => {
   ];
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50">
+    <div className="min-h-[calc(100vh-4rem)] bg-ink-900">
       <div className="mx-auto max-w-6xl px-4 py-8">
         <div className="flex items-center gap-3">
           <Link
             to="/organizador"
             aria-label="Volver a Mis bingos"
-            className="rounded-lg p-2 text-gray-600 hover:bg-gray-200"
+            className="rounded-lg p-2 text-mist hover:bg-white/10"
           >
             <ArrowLeftIcon className="h-5 w-5" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-bold text-gray-900">Histórico{bingo ? ` de ${bingo.name}` : ""}</h1>
-            <p className="text-sm text-gray-600">
+            <h1 className="truncate text-2xl font-bold text-white">Histórico{bingo ? ` de ${bingo.name}` : ""}</h1>
+            <p className="text-sm text-mist">
               Una partida empieza con la primera balota y termina cuando reinicias el bingo.
             </p>
           </div>
         </div>
 
         {error && (
-          <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-red-700">
+          <p role="alert" className="mt-6 rounded-lg bg-red-500/10 px-4 py-3 text-red-200">
             {error}{" "}
             <button type="button" onClick={load} className="font-semibold underline">
               Reintentar
@@ -225,9 +225,9 @@ export const BingoHistory = () => {
         )}
 
         {rounds?.length === 0 && (
-          <div className="mt-8 rounded-2xl border-2 border-dashed border-gray-200 bg-white px-6 py-12 text-center">
-            <p className="font-semibold text-gray-900">Aún no hay partidas</p>
-            <p className="mt-1 text-sm text-gray-600">Se guardará la primera cuando saques una balota.</p>
+          <div className="mt-8 rounded-2xl border-2 border-dashed border-ink-600 bg-ink-800 px-6 py-12 text-center">
+            <p className="font-semibold text-white">Aún no hay partidas</p>
+            <p className="mt-1 text-sm text-mist">Se guardará la primera cuando saques una balota.</p>
           </div>
         )}
 
@@ -240,27 +240,27 @@ export const BingoHistory = () => {
                     type="button"
                     onClick={() => setSelected(r._id)}
                     aria-pressed={selected === r._id}
-                    className={`w-60 rounded-2xl bg-white p-4 text-left transition lg:w-full ${
+                    className={`w-60 rounded-2xl bg-ink-800 p-4 text-left transition lg:w-full ${
                       selected === r._id
-                        ? "shadow-sm ring-2 ring-indigo-600"
-                        : "ring-1 ring-gray-200 hover:ring-gray-300"
+                        ? "shadow-sm ring-2 ring-brand"
+                        : "ring-1 ring-ink-600 hover:ring-mist"
                     }`}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-gray-900">Partida {r.number}</span>
+                      <span className="font-bold text-white">Partida {r.number}</span>
                       {r.open && (
-                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                        <span className="rounded-full bg-green-500/20 px-2 py-0.5 text-[11px] font-semibold text-green-300">
                           En curso
                         </span>
                       )}
                     </span>
-                    <span className="mt-0.5 block text-xs text-gray-500">{dateTime(r.started_at)}</span>
-                    <span className="mt-2 block text-xs text-gray-600">
+                    <span className="mt-0.5 block text-xs text-mist">{dateTime(r.started_at)}</span>
+                    <span className="mt-2 block text-xs text-mist">
                       {plural(r.ballots_count, "balota", "balotas")} · {plural(r.claims_count, "canto", "cantos")}
                     </span>
                     {r.winners.length > 0 && (
-                      <span className="mt-1.5 flex items-center gap-1 text-sm font-semibold text-gray-900">
-                        <TrophyIcon className="h-4 w-4 shrink-0 text-amber-500" />
+                      <span className="mt-1.5 flex items-center gap-1 text-sm font-semibold text-white">
+                        <TrophyIcon className="h-4 w-4 shrink-0 text-brand" />
                         <span className="truncate">{r.winners.join(", ")}</span>
                       </span>
                     )}
@@ -269,14 +269,14 @@ export const BingoHistory = () => {
               ))}
             </ul>
 
-            <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <section className="min-w-0 rounded-2xl border border-ink-600 bg-ink-800 p-5 shadow-sm">
               {!detail ? (
                 <Empty>{error ? "No disponible." : "Cargando…"}</Empty>
               ) : (
                 <>
                   <div
                     role="tablist"
-                    className="mb-5 inline-flex max-w-full overflow-x-auto rounded-xl bg-gray-100 p-1"
+                    className="mb-5 inline-flex max-w-full overflow-x-auto rounded-xl bg-ink-700 p-1"
                   >
                     {tabs.map(([id, label]) => (
                       <button
@@ -286,7 +286,7 @@ export const BingoHistory = () => {
                         aria-selected={tab === id}
                         onClick={() => setTab(id)}
                         className={`whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${
-                          tab === id ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+                          tab === id ? "bg-ink-800 text-white shadow-sm" : "text-mist hover:text-white"
                         }`}
                       >
                         {label}
@@ -310,14 +310,14 @@ export const BingoHistory = () => {
           <>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold text-gray-900">{card.playerName}</h2>
-                <p className="text-sm text-gray-500">{card.hint}</p>
+                <h2 className="truncate text-lg font-bold text-white">{card.playerName}</h2>
+                <p className="text-sm text-mist">{card.hint}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setCardOpen(false)}
                 aria-label="Cerrar"
-                className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
+                className="rounded-lg p-1.5 text-mist hover:bg-white/10"
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>

@@ -79,7 +79,7 @@ const AppearanceSection = () => {
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
           aria-expanded={showAdvanced}
-          className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-gray-400 hover:text-gray-900"
+          className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink-500 bg-ink-800 px-4 py-3 text-sm font-semibold text-gray-200 hover:border-mist hover:text-white"
         >
           {showAdvanced ? "Ocultar opciones avanzadas" : "Más opciones de diseño (colores, imágenes, fondo de pantalla…)"}
           <ChevronDownIcon className={`h-4 w-4 transition ${showAdvanced ? "rotate-180" : ""}`} />
@@ -102,13 +102,13 @@ const AppearanceSection = () => {
                 aria-label={`Color ${color}`}
                 className={`h-9 w-9 rounded-full border-2 transition ${
                   appearance.background_color === color
-                    ? "scale-110 border-gray-900"
-                    : "border-white shadow ring-1 ring-gray-200"
+                    ? "scale-110 border-white"
+                    : "border-white shadow ring-1 ring-ink-600"
                 }`}
                 style={{ backgroundColor: color }}
               />
             ))}
-            <label className="ml-1 flex items-center gap-2 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm text-gray-700">
+            <label className="ml-1 flex items-center gap-2 rounded-lg border border-ink-500 px-2.5 py-1.5 text-sm text-gray-200">
               <input
                 type="color"
                 value={appearance.background_color || "#1e293b"}
@@ -125,7 +125,7 @@ const AppearanceSection = () => {
             title="Imágenes"
             hint="Todas son opcionales. Para el encabezado y el pie se recomiendan imágenes horizontales."
           />
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-ink-600">
             <ImageField
               label="Encabezado"
               hint="Banner arriba del cartón, ideal para el logo del evento."
@@ -164,7 +164,7 @@ const AppearanceSection = () => {
                 : "Tu cartón no tiene celdas libres; puedes crearlas en el paso Cartón."
             }
           />
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-ink-600">
             <ImageField
               label="Imagen"
               hint="Por ejemplo una estrella o el logo del evento."
@@ -173,8 +173,8 @@ const AppearanceSection = () => {
             />
             <div className="flex flex-col gap-2 pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="font-semibold text-gray-900">Texto</p>
-                <p className="text-sm text-gray-500">Se muestra si no hay imagen.</p>
+                <p className="font-semibold text-white">Texto</p>
+                <p className="text-sm text-mist">Se muestra si no hay imagen.</p>
               </div>
               <input
                 type="text"
@@ -182,7 +182,7 @@ const AppearanceSection = () => {
                 maxLength={40}
                 onChange={(e) => setField("free_cell_text", e.target.value)}
                 placeholder="Ej.: Casilla libre"
-                className="w-full rounded-lg border border-gray-300 px-3 py-1.5 focus:border-indigo-600 focus:ring-indigo-600 sm:w-56"
+                className="w-full rounded-lg border border-ink-500 px-3 py-1.5 focus:border-brand focus:ring-brand sm:w-56"
               />
             </div>
           </div>
@@ -196,10 +196,10 @@ const AppearanceSection = () => {
       </div>
 
       <div className="lg:sticky lg:top-40 lg:self-start">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-mist">
           Vista previa del jugador
         </p>
-        <div className="pointer-events-none rounded-2xl bg-gray-900 p-4">
+        <div className="pointer-events-none rounded-2xl bg-ink-950 p-4">
           <PlayerBingoCard
             bingoCard={sampleCard}
             rows={side}

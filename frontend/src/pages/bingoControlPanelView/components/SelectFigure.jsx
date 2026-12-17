@@ -46,18 +46,18 @@ export const SelectFigure = ({ figures, selectedFigure, setSelectedFigure, bingo
               exit={{ opacity: 0, scale: 0.7 }}
             />
           ) : (
-            <span className="text-center text-xs font-semibold text-gray-400">Sin figura</span>
+            <span className="text-center text-xs font-semibold text-mist">Sin figura</span>
           )}
         </AnimatePresence>
       </div>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">Se gana con</p>
         <p className="truncate text-2xl font-black text-white">{current?.title || "Elige una figura"}</p>
-        {!current && <p className="text-sm text-amber-300">Sin figura nadie puede ganar.</p>}
+        {!current && <p className="text-sm text-brand">Sin figura nadie puede ganar.</p>}
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="mt-1 text-sm font-semibold text-indigo-300 hover:text-indigo-200"
+          className="mt-1 text-sm font-semibold text-brand hover:text-white"
         >
           Cambiar figura
         </button>
@@ -65,12 +65,12 @@ export const SelectFigure = ({ figures, selectedFigure, setSelectedFigure, bingo
 
       <Dialog open={open} handler={() => setOpen(false)} size="lg" className="max-h-[85vh] overflow-y-auto p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-xl font-bold text-gray-900">Elige la figura para ganar</h3>
+          <h3 className="text-xl font-bold text-white">Elige la figura para ganar</h3>
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Cerrar"
-            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
+            className="rounded-lg p-1.5 text-mist hover:bg-white/10"
           >
             <XMarkIcon className="h-5 w-5" />
           </button>
@@ -78,7 +78,7 @@ export const SelectFigure = ({ figures, selectedFigure, setSelectedFigure, bingo
         {Object.keys(grouped).length ? (
           Object.entries(grouped).map(([category, list]) => (
             <div key={category} className="mb-5">
-              <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">{category}</p>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-mist">{category}</p>
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
                 {list.map((f) => (
                   <button
@@ -87,19 +87,19 @@ export const SelectFigure = ({ figures, selectedFigure, setSelectedFigure, bingo
                     onClick={() => choose(f._id)}
                     className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-2 transition ${
                       f._id === selectedFigure
-                        ? "border-indigo-600 bg-indigo-50"
-                        : "border-gray-200 hover:border-gray-300"
+                        ? "border-brand bg-brand/10"
+                        : "border-ink-600 hover:border-mist"
                     }`}
                   >
                     <img src={f.image} alt="" className="h-16 w-16 object-contain" />
-                    <span className="text-center text-xs font-semibold text-gray-700">{f.title}</span>
+                    <span className="text-center text-xs font-semibold text-gray-200">{f.title}</span>
                   </button>
                 ))}
               </div>
             </div>
           ))
         ) : (
-          <p className="text-gray-600">No hay figuras para un cartón {dimensions}.</p>
+          <p className="text-mist">No hay figuras para un cartón {dimensions}.</p>
         )}
       </Dialog>
     </div>

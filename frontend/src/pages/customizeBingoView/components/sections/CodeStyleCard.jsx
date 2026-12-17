@@ -49,7 +49,7 @@ const CodeStyleCard = ({ appearance, setField }) => {
         }
       />
       {custom && (
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-ink-600">
           <Field label="Posición horizontal">
             <Slider value={s.x} min={0} max={100} label="Posición horizontal" onChange={(v) => set("x", v)} unit="" />
           </Field>
@@ -66,7 +66,7 @@ const CodeStyleCard = ({ appearance, setField }) => {
               maxLength={24}
               aria-label="Texto del número del cartón"
               onChange={(e) => set("label", e.target.value)}
-              className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 focus:border-indigo-600 focus:ring-indigo-600"
+              className="w-40 rounded-lg border border-ink-500 px-3 py-1.5 focus:border-brand focus:ring-brand"
             />
           </Field>
           <Field label="Disposición">

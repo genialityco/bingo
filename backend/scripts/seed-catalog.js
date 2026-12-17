@@ -104,7 +104,7 @@ function figureSvg(size, indices) {
   for (let i = 0; i < size * size; i++) {
     const x = gap + (i % size) * (cell + gap);
     const y = gap + Math.floor(i / size) * (cell + gap);
-    const fill = marked.has(i) ? "#4f46e5" : "#e5e7eb";
+    const fill = marked.has(i) ? "#F49A32" : "#e5e7eb";
     rects += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3" fill="${fill}"/>`;
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}"><rect width="${total}" height="${total}" rx="6" fill="#ffffff"/>${rects}</svg>`;
@@ -134,6 +134,24 @@ function figuresFor(size) {
       ["Línea central vertical", range(size).map((r) => r * size + mid)]
     );
   }
+  if (size === 4) {
+    list.push(
+      ["Línea superior", [0, 1, 2, 3]],
+      ["Línea inferior", [12, 13, 14, 15]],
+      ["Diagonal", [0, 5, 10, 15]],
+      ["Centro", [5, 6, 9, 10]],
+      ["Cruz", [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14]],
+      ["Rombo", [1, 2, 4, 7, 8, 11, 13, 14]],
+      ["Letra X", [0, 3, 5, 6, 9, 10, 12, 15]],
+      ["Letra C", [0, 1, 2, 3, 4, 8, 12, 13, 14, 15]],
+      ["Letra H", [0, 3, 4, 5, 6, 7, 8, 11, 12, 15]],
+      ["Letra L", [0, 4, 8, 12, 13, 14, 15]],
+      ["Letra N", [0, 3, 4, 5, 7, 8, 10, 11, 12, 15]],
+      ["Letra T", [0, 1, 2, 3, 5, 6, 9, 10, 13, 14]],
+      ["Letra U", [0, 3, 4, 7, 8, 11, 12, 13, 14, 15]],
+      ["Letra Z", [0, 1, 2, 3, 6, 9, 12, 13, 14, 15]]
+    );
+  }
   if (size === 3) {
     list.push(
       ["Línea superior", [0, 1, 2]],
@@ -157,13 +175,17 @@ function figuresFor(size) {
 
 const FIGURES = [5, 4, 3].flatMap(figuresFor);
 
+// Nombres con los que se crearon a mano algunas figuras del catálogo: se actualizan
+// en lugar de duplicarlas, así conservan su _id.
+const OLD_TITLES = { "Letra C 4x4": "Letra C", "Letra X 4x4": "Letra X" };
+
 // ---------- Ejecución ----------
 
 async function seedFigures(figures) {
   console.log("Figuras del catálogo:");
   for (const f of figures) {
     const result = await BingoFigure.updateOne(
-      { title: f.title, format: f.format, creator_id: null },
+      { title: { $in: [f.title, OLD_TITLES[f.title]].filter(Boolean) }, format: f.format, creator_id: null },
       { $set: { ...f, updated_at: new Date() } },
       { upsert: true }
     );

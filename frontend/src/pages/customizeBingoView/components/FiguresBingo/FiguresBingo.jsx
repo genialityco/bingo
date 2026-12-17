@@ -24,7 +24,7 @@ const drawFigure = (side, cells) => {
   for (let i = 0; i < side * side; i++) {
     const x = gap + (i % side) * (cell + gap);
     const y = gap + Math.floor(i / side) * (cell + gap);
-    ctx.fillStyle = cells.includes(i) ? "#6366f1" : "#ffffff";
+    ctx.fillStyle = cells.includes(i) ? "#F49A32" : "#ffffff";
     ctx.fillRect(x, y, cell, cell);
   }
   return canvas.toDataURL("image/png");
@@ -154,7 +154,7 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+      <div className="flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand/10 px-4 py-3 text-sm text-brand-light">
         <InformationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />
         <p>
           La figura indica qué casillas debe completar un jugador para cantar bingo (por ejemplo,
@@ -168,24 +168,24 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
       {selectable && (
         <div
           className={`flex items-center gap-4 rounded-2xl border p-4 ${
-            bingo.bingo_figure?.title ? "border-green-200 bg-green-50" : "border-amber-200 bg-amber-50"
+            bingo.bingo_figure?.title ? "border-green-400/40 bg-green-500/10" : "border-brand/40 bg-brand/10"
           }`}
         >
           {bingo.bingo_figure?.image ? (
-            <img src={bingo.bingo_figure.image} alt="" className="h-16 w-16 rounded-lg bg-white object-contain p-1" />
+            <img src={bingo.bingo_figure.image} alt="" className="h-16 w-16 rounded-lg bg-ink-800 object-contain p-1" />
           ) : (
-            <span className="flex h-16 w-16 items-center justify-center rounded-lg bg-white text-xs text-gray-400">—</span>
+            <span className="flex h-16 w-16 items-center justify-center rounded-lg bg-ink-800 text-xs text-mist">—</span>
           )}
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Se gana con</p>
-            <p className="text-lg font-bold text-gray-900">{bingo.bingo_figure?.title || "Sin figura"}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-mist">Se gana con</p>
+            <p className="text-lg font-bold text-white">{bingo.bingo_figure?.title || "Sin figura"}</p>
             {!bingo.bingo_figure?.title && (
-              <p className="text-sm text-amber-800">Elige una figura: sin ella nadie puede ganar.</p>
+              <p className="text-sm text-brand-light">Elige una figura: sin ella nadie puede ganar.</p>
             )}
           </div>
         </div>
       )}
-      {error && !showCreate && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && !showCreate && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
 
       <SectionCard>
         <SectionTitle
@@ -198,14 +198,14 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
           }
         />
         {!selectable && filterFormat !== bingoFormat && (
-          <p className="mb-3 text-sm text-amber-700">
+          <p className="mb-3 text-sm text-brand">
             Este bingo es de {bingoFormat}: solo podrá usar figuras de ese formato.
           </p>
         )}
         {Object.keys(grouped).length ? (
           Object.entries(grouped).map(([category, items]) => (
             <div key={category} className="mb-5 last:mb-0">
-              <h3 className="mb-2 text-sm font-semibold text-gray-700">{category}</h3>
+              <h3 className="mb-2 text-sm font-semibold text-gray-200">{category}</h3>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {items.map((figure) => {
                   const mine = figure.creator_id && figure.creator_id === user?.uid;
@@ -213,8 +213,8 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
                   const body = (
                     <>
                       <img src={figure.image} alt="" className="mx-auto h-20 w-full object-contain" />
-                      <p className="mt-2 truncate text-sm font-medium text-gray-900">{figure.title}</p>
-                      <p className="text-xs text-gray-500">
+                      <p className="mt-2 truncate text-sm font-medium text-white">{figure.title}</p>
+                      <p className="text-xs text-mist">
                         {selected ? "Elegida" : choosing === figure._id ? "Guardando…" : mine ? "Mía" : "Catálogo"}
                       </p>
                     </>
@@ -223,7 +223,7 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
                     <div
                       key={figure._id}
                       className={`group relative rounded-xl border-2 transition ${
-                        selected ? "border-green-500 bg-green-50" : "border-gray-200 hover:border-gray-300"
+                        selected ? "border-green-500 bg-green-500/10" : "border-ink-600 hover:border-mist"
                       }`}
                     >
                       {selectable ? (
@@ -239,12 +239,12 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
                       ) : (
                         <div className="p-3">{body}</div>
                       )}
-                      {selected && <CheckCircleIcon className="absolute left-2 top-2 h-6 w-6 text-green-600" />}
+                      {selected && <CheckCircleIcon className="absolute left-2 top-2 h-6 w-6 text-green-400" />}
                       {mine && !selected && (
                         <button
                           type="button"
                           onClick={() => handleDelete(figure)}
-                          className="absolute right-2 top-2 rounded-full bg-white p-1.5 text-red-500 opacity-0 shadow transition hover:bg-red-50 focus:opacity-100 group-hover:opacity-100"
+                          className="absolute right-2 top-2 rounded-full bg-ink-800 p-1.5 text-red-300 opacity-0 shadow transition hover:bg-red-500/10 focus:opacity-100 group-hover:opacity-100"
                           aria-label={`Eliminar ${figure.title}`}
                         >
                           <TrashIcon className="h-4 w-4" />
@@ -257,7 +257,7 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
             </div>
           ))
         ) : (
-          <p className="text-sm text-gray-500">No hay figuras de {shownFormat}.</p>
+          <p className="text-sm text-mist">No hay figuras de {shownFormat}.</p>
         )}
       </SectionCard>
 
@@ -265,7 +265,7 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
         type="button"
         onClick={() => setShowCreate((v) => !v)}
         aria-expanded={showCreate}
-        className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:border-gray-400 hover:text-gray-900"
+        className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink-500 bg-ink-800 px-4 py-3 text-sm font-semibold text-gray-200 hover:border-mist hover:text-white"
       >
         {showCreate ? "Ocultar" : "¿No está la que buscas? Crea una figura propia"}
         <ChevronDownIcon className={`h-4 w-4 transition ${showCreate ? "rotate-180" : ""}`} />
@@ -282,7 +282,7 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
               size="sm"
               onChange={(format) => setForm((f) => ({ ...f, format, cells: [] }))}
             />
-            <div className={`grid ${GRID_COLS[side]} w-56 gap-1.5 rounded-xl bg-gray-900 p-2.5`}>
+            <div className={`grid ${GRID_COLS[side]} w-56 gap-1.5 rounded-xl bg-ink-950 p-2.5`}>
               {Array.from({ length: side * side }, (_, i) => (
                 <button
                   key={i}
@@ -291,17 +291,17 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
                   aria-pressed={form.cells.includes(i)}
                   aria-label={`Casilla ${i + 1}`}
                   className={`aspect-square rounded-md transition ${
-                    form.cells.includes(i) ? "bg-indigo-500" : "bg-white hover:bg-indigo-100"
+                    form.cells.includes(i) ? "bg-brand" : "bg-ink-800 hover:bg-brand/20"
                   }`}
                 />
               ))}
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-mist">
               {form.cells.length} {form.cells.length === 1 ? "casilla" : "casillas"} ·{" "}
               {form.cells.length > 0 && (
                 <button
                   type="button"
-                  className="font-semibold text-indigo-600"
+                  className="font-semibold text-brand"
                   onClick={() => setForm((f) => ({ ...f, cells: [] }))}
                 >
                   Limpiar
@@ -311,34 +311,34 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
           </div>
 
           <div className="flex max-w-md flex-col gap-4">
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-200">
               Nombre
               <input
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                 placeholder="Ej.: Letra T"
-                className="rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+                className="rounded-xl border border-ink-500 px-4 py-2.5 focus:border-brand focus:ring-brand"
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-              Categoría <span className="font-normal text-gray-500">(opcional)</span>
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-200">
+              Categoría <span className="font-normal text-mist">(opcional)</span>
               <input
                 value={form.category}
                 onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
                 placeholder="Mis figuras"
-                className="rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+                className="rounded-xl border border-ink-500 px-4 py-2.5 focus:border-brand focus:ring-brand"
               />
             </label>
             <div className="text-sm">
-              <p className="font-medium text-gray-700">
-                Imagen <span className="font-normal text-gray-500">(opcional)</span>
+              <p className="font-medium text-gray-200">
+                Imagen <span className="font-normal text-mist">(opcional)</span>
               </p>
-              <p className="text-gray-500">Si no subes una, se genera a partir de las casillas.</p>
+              <p className="text-mist">Si no subes una, se genera a partir de las casillas.</p>
               <div className="mt-2 flex items-center gap-3">
                 {form.image && (
                   <img src={form.image} alt="" className="h-12 w-12 rounded-md border object-contain" />
                 )}
-                <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 font-semibold text-gray-700 hover:bg-gray-50">
+                <label className="cursor-pointer rounded-lg border border-ink-500 px-3 py-1.5 font-semibold text-gray-200 hover:bg-white/5">
                   {form.image ? "Cambiar" : "Subir imagen"}
                   <input
                     type="file"
@@ -356,7 +356,7 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
                 {form.image && (
                   <button
                     type="button"
-                    className="font-semibold text-red-600"
+                    className="font-semibold text-red-300"
                     onClick={() => setForm((f) => ({ ...f, image: "" }))}
                   >
                     Quitar
@@ -364,11 +364,11 @@ const FiguresBingo = ({ isTemplate = false, bingoId }) => {
                 )}
               </div>
             </div>
-            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
             <button
               type="submit"
               disabled={isSaving}
-              className="self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="k-btn self-start px-4 py-2.5 disabled:opacity-60"
             >
               {isSaving ? "Guardando…" : "Crear figura"}
             </button>

@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { stageBackgroundStyle } from "../../utils/stageBackground";
 import { dealCard } from "../../utils/dealCard";
+import { KINEMO_STYLE } from "../../utils/cardTheme";
 import { figureImage } from "../../utils/figureImage";
 import { shuffle } from "../../utils/AuxiliaryFunctions";
 import { buildBallots } from "../customizeBingoView/editorUtils";
@@ -52,17 +53,20 @@ const FIGURE = {
 const GAME_NAME = "Bingo Kinemo";
 // Título del cartón: franja con el nombre del juego (SVG, sin subir imágenes).
 const titleBanner = (text) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 96"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs><rect width="600" height="96" fill="url(#g)"/><text x="300" y="64" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="46" letter-spacing="3" fill="#fde047">${text.toUpperCase()}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 96"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#0B0E16"/><stop offset="1" stop-color="#2E3240"/></linearGradient></defs><rect width="600" height="96" fill="url(#g)"/><text x="300" y="64" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="46" letter-spacing="3" fill="#F49A32">${text.toUpperCase()}</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 // Cartón tradicional: título, fila B-I-N-G-O (cada letra del color de sus balotas) y centro libre.
 const APPEARANCE = {
   banner: titleBanner(GAME_NAME),
-  free_cell_text: "Libre",
+  background_color: "#12151F",
+  free_cell_image: "/kinemo/isotipo-kinemo.svg",
   grid_style: {
+    ...KINEMO_STYLE,
     header_enabled: true,
     header_text: "BINGO",
     header_colors: ["#2563eb", "#dc2626", "#7c3aed", "#16a34a", "#ea580c"],
+    header_text_color: "#ffffff",
   },
 };
 const CARD_CODE = "KINEMO";
@@ -274,7 +278,7 @@ export const DemoGame = () => {
             aria-checked={speed === s.id}
             onClick={() => setSpeed(s.id)}
             className={`rounded-lg px-3 py-1 text-sm font-semibold transition ${
-              speed === s.id ? "bg-white text-gray-900" : "text-white/70 hover:text-white"
+              speed === s.id ? "bg-brand text-ink-950" : "text-white/70 hover:text-white"
             }`}
           >
             {s.label}
@@ -285,14 +289,14 @@ export const DemoGame = () => {
   );
 
   const createCta = (
-    <Panel className="!bg-indigo-600/30 ring-indigo-300/30">
+    <Panel className="!bg-brand/10 ring-brand/30">
       <p className="font-bold">¿Te gustó?</p>
       <p className="mt-1 text-sm text-white/80">
         Crea tu bingo gratis, comparte el código y dirige la partida en vivo.
       </p>
       <Link
         to={createPath}
-        className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 font-semibold text-white hover:bg-indigo-400"
+        className="k-btn mt-3 flex gap-2 px-4 py-2.5"
       >
         <SparklesIcon className="h-5 w-5" />
         Crear mi bingo
@@ -302,9 +306,9 @@ export const DemoGame = () => {
 
   const HINT_COLORS = {
     info: "bg-white/10 text-white/90",
-    action: "bg-amber-400 text-[#451a03] font-bold",
+    action: "bg-brand text-ink-950 font-bold",
     success: "bg-green-600/90 text-white font-semibold",
-    warning: "bg-orange-500/90 text-white font-semibold",
+    warning: "bg-brand-dark text-white font-semibold",
   };
 
   return (
@@ -327,7 +331,7 @@ export const DemoGame = () => {
             >
               Jugar otra vez
             </button>
-            <Link to={createPath} className="rounded-xl bg-white px-5 py-2.5 font-semibold text-gray-900 hover:bg-white/90">
+            <Link to={createPath} className="k-btn px-5 py-2.5">
               Crear mi bingo
             </Link>
           </>
@@ -340,7 +344,7 @@ export const DemoGame = () => {
             <div className="min-w-0">
               <h1 className="flex items-center gap-2 truncate text-base font-bold leading-tight sm:text-xl">
                 {GAME_NAME}
-                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#451a03]">
+                <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-950">
                   Práctica
                 </span>
               </h1>
@@ -449,7 +453,7 @@ export const DemoGame = () => {
           <Squares2X2Icon className="h-5 w-5" />
           <span className="text-[10px] font-semibold">Balotas</span>
           {drawn > 0 && (
-            <span className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-amber-400 px-1 text-xs font-bold text-[#451a03]">
+            <span className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-brand px-1 text-xs font-bold text-ink-950">
               {drawn}
             </span>
           )}
@@ -476,18 +480,18 @@ export const DemoGame = () => {
       <AnimatePresence>
         {phase === "intro" && (
           <motion.div
-            className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#0a0e1f]/75 p-4 backdrop-blur-sm"
+            className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-ink-950/75 p-4 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
             <motion.div
-              className="w-full max-w-lg rounded-3xl bg-gradient-to-b from-[#1e2547] to-[#0f1430] p-6 shadow-2xl ring-1 ring-white/10 sm:p-8"
+              className="w-full max-w-lg rounded-3xl bg-gradient-to-b from-ink-800 to-ink-900 p-6 shadow-2xl ring-1 ring-white/10 sm:p-8"
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0 }}
             >
-              <h2 className="text-2xl font-black sm:text-3xl">¿Cómo se juega?</h2>
+              <h2 className="text-xl font-bold uppercase sm:text-2xl">¿Cómo se juega?</h2>
               <p className="mt-1 text-white/70">Una partida de práctica de un par de minutos. Nadie más te ve.</p>
               <ol className="mt-6 flex flex-col gap-4">
                 <Step n={1} icon={<span className="text-lg font-black">B7</span>} title="Salen balotas solas">
@@ -509,13 +513,13 @@ export const DemoGame = () => {
                 type="button"
                 onClick={start}
                 autoFocus
-                className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-green-500 to-green-700 py-3.5 text-lg font-bold shadow-lg shadow-green-900/40 hover:brightness-110"
+                className="mt-7 flex w-full items-center justify-center gap-2 k-btn py-4 !text-sm"
               >
                 <PlayIcon className="h-6 w-6" />
                 Empezar partida
               </button>
               <p className="mt-3 text-center text-xs text-white/50">
-                <TrophyIcon className="mr-1 inline h-3.5 w-3.5 text-amber-300" />
+                <TrophyIcon className="mr-1 inline h-3.5 w-3.5 text-brand" />
                 Activa el sonido para vivirlo como en una sala real.
               </p>
             </motion.div>
@@ -533,7 +537,7 @@ const Step = ({ n, icon, title, children }) => (
     </span>
     <span>
       <span className="block font-bold">
-        <span className="text-amber-300">{n}.</span> {title}
+        <span className="text-brand">{n}.</span> {title}
       </span>
       <span className="block text-sm text-white/70">{children}</span>
     </span>

@@ -21,11 +21,13 @@ import bingoFigureServices from "../../services/bingoFigureServices";
 import { useLoading } from "../../context/LoadingContext";
 import { stageBackgroundStyle } from "../../utils/stageBackground";
 import { SelectFigure } from "./components/SelectFigure";
+import { StageAnimation } from "./components/StageAnimation";
 import { DrawStage } from "./components/DrawStage";
 import { useDrawSounds } from "./components/useDrawSounds";
 import { BallotBoard } from "./components/BallotBoard";
 import { ClaimSpotlight, ClaimsList, claimKey } from "../../components/Bingo/Claims";
 import { JoinQr, JoinQrScreen } from "../../components/Bingo/JoinQr";
+import { PoweredBy } from "../../components/Brand";
 import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { BingoCardDialog } from "./components/BingoCardDialog";
@@ -40,7 +42,7 @@ const toClaimStatus = (status) =>
   status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
 
 const Panel = ({ title, action, children, className = "" }) => (
-  <section className={`rounded-3xl bg-[#0a0e1f]/45 p-4 ring-1 ring-white/10 backdrop-blur-md ${className}`}>
+  <section className={`rounded-3xl bg-ink-950/45 p-4 ring-1 ring-white/10 backdrop-blur-md ${className}`}>
     {(title || action) && (
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">{title}</h2>
@@ -260,22 +262,23 @@ export const BingoControlPanel = () => {
 
   return (
     <div
-      className="flex min-h-screen flex-col text-white lg:h-screen lg:overflow-hidden"
+      className="isolate flex min-h-screen flex-col text-white lg:h-screen lg:overflow-hidden"
       style={stageBackgroundStyle(bingo?.bingo_appearance)}
     >
+      <StageAnimation />
       {/* Barra superior: nombre, cómo unirse y herramientas del anfitrión */}
       <header className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 pt-4 sm:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <IconButton as={Link} to="/organizador" label="Volver a Mis bingos">
             <ArrowLeftIcon className="h-5 w-5" />
           </IconButton>
-          <h1 className="truncate text-2xl font-black tracking-tight">{bingo?.name}</h1>
+          <h1 className="truncate text-xl font-bold">{bingo?.name}</h1>
         </div>
 
         {players !== null && (
           <div
             title="Jugadores conectados a la sala"
-            className="flex items-center gap-2.5 rounded-2xl bg-[#0a0e1f]/45 px-4 py-2 ring-1 ring-white/10 backdrop-blur-md"
+            className="flex items-center gap-2.5 rounded-2xl bg-ink-950/45 px-4 py-2 ring-1 ring-white/10 backdrop-blur-md"
           >
             <UserGroupIcon className="h-6 w-6 text-green-400" />
             <div className="leading-tight">
@@ -286,29 +289,29 @@ export const BingoControlPanel = () => {
         )}
 
         {bingo?.bingo_code && (
-          <div className="flex items-center gap-4 rounded-2xl bg-[#0a0e1f]/45 px-5 py-2 ring-1 ring-white/10 backdrop-blur-md">
-            <div className="text-right leading-tight">
+          <div className="flex max-w-full items-center gap-4 rounded-2xl bg-ink-950/45 px-4 py-2 sm:px-5 ring-1 ring-white/10 backdrop-blur-md">
+            <div className="min-w-0 text-right leading-tight">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Únete en</p>
-              <p className="font-semibold text-white/90">{window.location.host}/jugar</p>
+              <p className="break-words text-sm font-semibold text-white/90 sm:text-base">{window.location.host}/jugar</p>
             </div>
             <div className="h-10 w-px bg-white/15" />
             <div className="leading-tight">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Código</p>
-              <p className="font-mono text-3xl font-black tracking-[0.25em] text-amber-300">{bingo.bingo_code}</p>
+              <p className="font-mono text-2xl font-black tracking-[0.15em] sm:text-3xl sm:tracking-[0.25em] text-brand">{bingo.bingo_code}</p>
             </div>
             <button
               type="button"
               onClick={() => setQrOpen(true)}
               title="Mostrar el QR en grande"
               aria-label="Mostrar el código QR en grande"
-              className="overflow-hidden rounded-lg transition hover:scale-105"
+              className="shrink-0 overflow-hidden rounded-lg transition hover:scale-105"
             >
               <JoinQr url={joinUrl} size={64} />
             </button>
           </div>
         )}
 
-        <nav className="flex items-center gap-1">
+        <nav className="flex items-center gap-1 rounded-2xl bg-ink-950/45 px-1.5 py-1 ring-1 ring-white/10 backdrop-blur-md">
           <IconButton label={sounds.muted ? "Activar sonidos" : "Silenciar sonidos"} onClick={sounds.toggle}>
             {sounds.muted ? <SpeakerXMarkIcon className="h-5 w-5" /> : <SpeakerWaveIcon className="h-5 w-5" />}
           </IconButton>
@@ -342,7 +345,7 @@ export const BingoControlPanel = () => {
         </div>
       )}
 
-      <main className="grid min-h-0 flex-1 gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,34%)]">
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,34%)]">
         <Panel className="flex min-h-[32rem] flex-col">
           <DrawStage
             current={current}
@@ -395,6 +398,7 @@ export const BingoControlPanel = () => {
           >
             <ClaimsList claims={claims} onView={viewCardboard} />
           </Panel>
+          <PoweredBy className="shrink-0 self-end" />
         </div>
       </main>
 

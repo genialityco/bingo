@@ -5,6 +5,7 @@ import {
   Squares2X2Icon,
   UserCircleIcon,
 } from "@heroicons/react/24/solid";
+import { BrandLink } from "./Brand";
 import { useAuth } from "../context/AuthContext";
 
 // Encabezado según la sesión:
@@ -21,17 +22,15 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm">
+    <header className="sticky top-0 z-40 h-16 border-b border-white/5 bg-ink-950/95 backdrop-blur">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4">
-        <Link to="/" className="text-lg font-bold text-gray-900 hover:text-indigo-600">
-          Bingo <span className="font-normal text-gray-500 text-sm">· Powered by Magnetic</span>
-        </Link>
+        <BrandLink />
 
         <nav className="flex items-center gap-2">
           {isOrganizer && (
             <Link
               to="/organizador"
-              className="hidden sm:flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+              className="hidden sm:flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-cream hover:text-brand"
             >
               <Squares2X2Icon className="h-4 w-4" />
               Mis bingos
@@ -41,16 +40,16 @@ export function Header() {
           {user ? (
             <Menu placement="bottom-end">
               <MenuHandler>
-                <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-100">
+                <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/10">
                   <div className="text-right leading-tight">
-                    <p className="text-sm font-semibold text-gray-900 max-w-[10rem] truncate">
+                    <p className="text-sm font-semibold text-white max-w-[10rem] truncate">
                       {userName || "Sin nombre"}
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-mist">
                       {isOrganizer ? "Organizador" : "Jugador invitado"}
                     </p>
                   </div>
-                  <UserCircleIcon className="h-8 w-8 text-gray-400" />
+                  <UserCircleIcon className="h-8 w-8 text-brand" />
                 </button>
               </MenuHandler>
               <MenuList>
@@ -69,9 +68,10 @@ export function Header() {
           ) : (
             <Link
               to="/organizador/ingresar"
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+              className="k-btn px-4 py-2.5"
             >
-              Ingresar como organizador
+              Ingresar
+              <span className="hidden sm:inline">&nbsp;como organizador</span>
             </Link>
           )}
         </nav>
