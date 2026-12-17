@@ -30,6 +30,12 @@ module.exports = withMT({
           "0%": { transform: "translateX(-150%) skewX(-20deg)" },
           "45%, 100%": { transform: "translateX(250%) skewX(-20deg)" },
         },
+        // Balotas del fondo animado (StageAnimation): cruzan la pantalla de abajo arriba.
+        "stage-rise": {
+          from: { transform: "translate3d(0, 0, 0) rotate(-25deg)" },
+          "50%": { transform: "translate3d(4vmin, calc(-50vh - 50%), 0) rotate(20deg)" },
+          to: { transform: "translate3d(0, calc(-100vh - 100%), 0) rotate(-25deg)" },
+        },
         "mark-in": {
           from: { transform: "scale(0)", opacity: "0" },
           to: { transform: "scale(1)", opacity: "1" },
@@ -50,6 +56,7 @@ module.exports = withMT({
       animation: {
         "pulse-infinite":
           "pulse-infinite 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+        "stage-rise": "stage-rise 30s linear infinite",
         shine: "shine 2.6s ease-in-out infinite",
         "mark-in": "mark-in 0.5s ease-in-out forwards",
         "mark-out": "mark-out 0.5s ease-in-out forwards",
