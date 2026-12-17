@@ -245,7 +245,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50">
+    <div className="min-h-[calc(100vh-4rem)] bg-ink-900">
       <CustomBingoViewHeader
         name={bingo.name}
         isTemplate={isTemplate}
@@ -270,14 +270,14 @@ const CustomizeBingo = ({ isTemplate = false }) => {
 
       <div className="mx-auto max-w-6xl px-4 py-6">
         {loadError ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">{loadError}</div>
+          <div className="rounded-2xl border border-red-400/40 bg-red-500/10 p-6 text-red-200">{loadError}</div>
         ) : !loaded ? (
-          <p className="py-16 text-center text-gray-500">Cargando…</p>
+          <p className="py-16 text-center text-mist">Cargando…</p>
         ) : (
           <>
           {justCreated && (
-            <div className="mb-6 flex items-start gap-4 rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
-              <CheckCircleIcon className="mt-0.5 h-7 w-7 shrink-0 text-green-600" />
+            <div className="mb-6 flex items-start gap-4 rounded-2xl border border-green-400/40 bg-green-500/10 p-5 text-green-100">
+              <CheckCircleIcon className="mt-0.5 h-7 w-7 shrink-0 text-green-400" />
               <div className="min-w-0 flex-1">
                 <p className="text-lg font-bold">
                   {ready ? "¡Tu bingo está listo para jugar!" : "¡Tu bingo está creado!"}
@@ -294,7 +294,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                     <button
                       type="button"
                       onClick={handlePlay}
-                      className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+                      className="k-btn flex gap-1.5 px-4 py-2"
                     >
                       <PlayIcon className="h-4 w-4" /> Ir a jugar
                     </button>
@@ -302,7 +302,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                     <button
                       type="button"
                       onClick={() => goTo(missingValues ? "valores" : "figuras")}
-                      className="flex items-center gap-1.5 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+                      className="k-btn flex gap-1.5 px-4 py-2"
                     >
                       {missingValues ? "Agregar balotas" : "Elegir figura"} <ArrowRightIcon className="h-4 w-4" />
                     </button>
@@ -310,7 +310,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                   <button
                     type="button"
                     onClick={() => goTo("apariencia")}
-                    className="rounded-xl border border-green-300 bg-white px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-100"
+                    className="rounded-xl border border-green-400/40 bg-ink-800 px-4 py-2 text-sm font-semibold text-green-200 hover:bg-green-500/20"
                   >
                     Personalizar el diseño
                   </button>
@@ -320,7 +320,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                 type="button"
                 onClick={dismissWelcome}
                 aria-label="Cerrar"
-                className="rounded-lg p-1.5 text-green-700 hover:bg-green-100"
+                className="rounded-lg p-1.5 text-green-300 hover:bg-green-500/20"
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>
@@ -340,22 +340,22 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                         aria-current={active ? "step" : undefined}
                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                           active
-                            ? "bg-white shadow-sm ring-1 ring-gray-200"
-                            : "text-gray-600 hover:bg-white/70"
+                            ? "bg-ink-800 shadow-sm ring-1 ring-ink-600"
+                            : "text-mist hover:bg-white/5"
                         }`}
                       >
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                            active ? "bg-indigo-600 text-white" : "bg-gray-200 text-gray-600"
+                            active ? "bg-brand text-white" : "bg-ink-600 text-mist"
                           }`}
                         >
                           <Icon className="h-4 w-4" />
                         </span>
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-gray-900">
-                            <span className="text-gray-400">{i + 1}.</span> {s.label}
+                          <span className="block text-sm font-semibold text-white">
+                            <span className="text-mist">{i + 1}.</span> {s.label}
                           </span>
-                          <span className={`flex items-center gap-1 text-xs ${s.warn ? "text-amber-700" : "text-gray-500"}`}>
+                          <span className={`flex items-center gap-1 text-xs ${s.warn ? "text-brand" : "text-mist"}`}>
                             {s.warn && <ExclamationTriangleIcon className="h-3.5 w-3.5" />}
                             {s.summary}
                           </span>
@@ -374,12 +374,12 @@ const CustomizeBingo = ({ isTemplate = false }) => {
               {section === "figuras" && <FiguresBingo isTemplate={isTemplate} bingoId={bingoId} />}
 
               {/* Navegación paso a paso */}
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-600 pt-5">
                 {prevStep ? (
                   <button
                     type="button"
                     onClick={() => goTo(prevStep.id)}
-                    className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+                    className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-200 hover:bg-white/10"
                   >
                     <ArrowLeftIcon className="h-4 w-4" /> {prevStep.label}
                   </button>
@@ -390,10 +390,10 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                   <button
                     type="button"
                     onClick={() => goTo(nextStep.id)}
-                    className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+                    className="k-btn flex gap-1.5 px-5 py-2.5"
                   >
                     Siguiente: {nextStep.label}
-                    {nextStep.optional && <span className="font-normal text-indigo-200">(opcional)</span>}
+                    {nextStep.optional && <span className="font-normal text-ink-950/70">(opcional)</span>}
                     <ArrowRightIcon className="h-4 w-4" />
                   </button>
                 ) : isTemplate || isNew ? (
@@ -401,7 +401,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                     type="button"
                     onClick={handleSave}
                     disabled={saving || (!isNew && !dirty)}
-                    className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="k-btn flex gap-1.5 px-5 py-2.5 disabled:opacity-50"
                   >
                     <CheckCircleIcon className="h-4 w-4" />
                     {isNew ? "Crear plantilla" : dirty ? "Guardar plantilla" : "Plantilla guardada"}
@@ -411,7 +411,7 @@ const CustomizeBingo = ({ isTemplate = false }) => {
                     type="button"
                     onClick={handlePlay}
                     disabled={saving}
-                    className="flex items-center gap-1.5 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                    className="k-btn flex gap-1.5 px-5 py-2.5 disabled:opacity-50"
                   >
                     <PlayIcon className="h-4 w-4" />
                     {dirty ? "Guardar e ir a jugar" : "Ir a jugar"}

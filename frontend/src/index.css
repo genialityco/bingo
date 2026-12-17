@@ -2,3 +2,108 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Identidad de Kinemo (kinemo.co): fondo azul noche, acento naranja, títulos en
+   Unbounded y esquinas cortadas. Los colores y fuentes están en tailwind.config.js. */
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-ink-900 font-sans text-cream antialiased;
+  }
+
+  h1,
+  h2 {
+    @apply font-display;
+  }
+
+  /* El plugin de formularios los deja blancos. */
+  [type="text"],
+  [type="email"],
+  [type="password"],
+  [type="number"],
+  [type="search"],
+  [type="url"],
+  input:where(:not([type])),
+  textarea,
+  select {
+    @apply border-ink-500 bg-ink-950 text-white placeholder:text-mist;
+  }
+
+  [type="checkbox"],
+  [type="radio"] {
+    @apply border-ink-500 bg-ink-950;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand;
+  }
+}
+
+@layer components {
+  /* Esquinas superior derecha e inferior izquierda cortadas. --cut: tamaño del corte. */
+  .k-cut {
+    --cut: 10px;
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--cut)) 0,
+      100% var(--cut),
+      100% 100%,
+      var(--cut) 100%,
+      0 calc(100% - var(--cut))
+    );
+  }
+
+  /* Botón principal. El tamaño (px/py) lo pone cada uso. */
+  .k-btn {
+    @apply k-cut inline-flex items-center justify-center bg-brand text-center font-display text-xs font-bold uppercase leading-snug text-ink-950 transition hover:bg-white disabled:cursor-not-allowed;
+  }
+
+  /* clip-path recorta el contorno de foco exterior: se dibuja por dentro. */
+  .k-btn:focus-visible {
+    outline: 2px solid theme("colors.ink.950");
+    outline-offset: -5px;
+  }
+
+  /* Antetítulo con línea naranja. */
+  .k-eyebrow {
+    @apply flex items-center gap-3 font-display text-[11px] font-semibold uppercase tracking-[0.08em] text-brand;
+  }
+
+  .k-eyebrow::before {
+    content: "";
+    @apply h-0.5 w-6 shrink-0 bg-brand;
+  }
+
+  /* Barra inclinada que acompaña a los títulos grandes. */
+  .k-slash {
+    @apply relative;
+  }
+
+  .k-slash::before {
+    content: "";
+    @apply absolute -left-5 top-[0.15em] h-[0.95em] w-[0.12em] -skew-x-[16deg] bg-brand;
+  }
+
+  /* En las miniaturas del cartón el número taparía las casillas. */
+  @container (max-width: 160px) {
+    .card-code-label {
+      display: none;
+    }
+  }
+
+  /* Cuadrícula tenue de fondo. */
+  .k-grid {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-btn {
+    transition: none;
+  }
+}

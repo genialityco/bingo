@@ -161,25 +161,26 @@ export const OrganizerDashboard = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gray-50">
+    <div className="min-h-[calc(100vh-4rem)] bg-ink-900">
       <div className="mx-auto max-w-6xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Hola, {userName || "organizador"}</h1>
-            <p className="text-gray-600">Crea, configura y dirige tus bingos.</p>
+            <p className="k-eyebrow mb-3">Panel del organizador</p>
+            <h1 className="text-2xl font-bold uppercase text-white sm:text-3xl">Hola, {userName || "organizador"}</h1>
+            <p className="text-mist">Crea, configura y dirige tus bingos.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/prueba"
-              className="flex items-center gap-2 rounded-xl px-4 py-3 font-semibold text-gray-700 hover:bg-gray-200"
+              className="flex items-center gap-2 rounded-xl px-4 py-3 font-semibold text-gray-200 hover:bg-white/10"
               title="Una partida automática para ver lo que viven tus jugadores"
             >
-              <PlayCircleIcon className="h-5 w-5 text-amber-500" />
+              <PlayCircleIcon className="h-5 w-5 text-brand" />
               Probar como jugador
             </Link>
             <button
               onClick={() => setCreateFrom(null)}
-              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500"
+              className="k-btn flex gap-2 px-5 py-3"
             >
               <PlusIcon className="h-5 w-5" />
               Nuevo bingo
@@ -188,7 +189,7 @@ export const OrganizerDashboard = () => {
         </div>
 
         {error && (
-          <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-red-700">
+          <p role="alert" className="mt-6 rounded-lg bg-red-500/10 px-4 py-3 text-red-200">
             {error}{" "}
             <button onClick={load} className="font-semibold underline">
               Reintentar
@@ -198,7 +199,7 @@ export const OrganizerDashboard = () => {
 
         {/* --- Mis bingos --- */}
         <section className="mt-10">
-          <h2 className="text-xl font-bold text-gray-900">Mis bingos</h2>
+          <h2 className="text-lg font-bold uppercase text-white">Mis bingos</h2>
           {bingos === null ? (
             <SkeletonGrid />
           ) : bingos.length === 0 ? (
@@ -208,7 +209,7 @@ export const OrganizerDashboard = () => {
               action={
                 <button
                   onClick={() => setCreateFrom(null)}
-                  className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-500"
+                  className="k-btn px-5 py-2.5"
                 >
                   Crear mi primer bingo
                 </button>
@@ -231,16 +232,16 @@ export const OrganizerDashboard = () => {
         {/* --- Plantillas --- */}
         <section className="mt-12">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-gray-900">Plantillas</h2>
+            <h2 className="text-lg font-bold uppercase text-white">Plantillas</h2>
             <Link
               to="/organizador/plantillas/nueva"
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-brand hover:bg-brand/10"
             >
               <PlusIcon className="h-4 w-4" />
               Nueva plantilla
             </Link>
           </div>
-          <div role="tablist" className="mt-3 inline-flex rounded-xl bg-gray-200 p-1">
+          <div role="tablist" className="mt-3 inline-flex rounded-xl bg-ink-600 p-1">
             {[
               ["mine", `Mis plantillas (${myTemplates.length})`],
               ["catalog", `Catálogo (${catalog.length})`],
@@ -251,7 +252,7 @@ export const OrganizerDashboard = () => {
                 aria-selected={templateTab === key}
                 onClick={() => setTemplateTab(key)}
                 className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
-                  templateTab === key ? "bg-white text-gray-900 shadow" : "text-gray-600 hover:text-gray-900"
+                  templateTab === key ? "bg-brand text-ink-950" : "text-mist hover:text-white"
                 }`}
               >
                 {label}
@@ -296,14 +297,14 @@ export const OrganizerDashboard = () => {
 
       <Dialog open={!!toDelete} size="xs" handler={() => setToDelete(null)}>
         <DialogBody className="p-6">
-          <h2 className="text-lg font-bold text-gray-900">
+          <h2 className="text-lg font-bold text-white">
             ¿Eliminar {toDelete?.kind === "bingo" ? "el bingo" : "la plantilla"} «{toDelete?.item.name}»?
           </h2>
-          <p className="mt-2 text-sm text-gray-600">Esta acción no se puede deshacer.</p>
+          <p className="mt-2 text-sm text-mist">Esta acción no se puede deshacer.</p>
           <div className="mt-6 flex justify-end gap-3">
             <button
               onClick={() => setToDelete(null)}
-              className="rounded-xl border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-xl border border-ink-500 px-4 py-2 font-semibold text-gray-200 hover:bg-white/5"
             >
               Cancelar
             </button>
@@ -325,10 +326,10 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
   const [copied, setCopied] = useState(false);
   const drawn = bingo.history_of_ballots?.length || 0;
   const status = bingo.end_time && new Date(bingo.end_time) > new Date(bingo.start_time)
-    ? ["Terminado", "bg-gray-100 text-gray-600"]
+    ? ["Terminado", "bg-ink-700 text-mist"]
     : drawn > 0
-      ? ["En juego", "bg-green-100 text-green-700"]
-      : ["Sin empezar", "bg-amber-100 text-amber-700"];
+      ? ["En juego", "bg-green-500/20 text-green-300"]
+      : ["Sin empezar", "bg-brand/15 text-brand"];
 
   const copyCode = async () => {
     await navigator.clipboard.writeText(bingo.bingo_code);
@@ -337,15 +338,15 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
   };
 
   return (
-    <article className="flex flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200">
+    <article className="flex flex-col rounded-2xl bg-ink-800 p-5 shadow-sm ring-1 ring-ink-600">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-bold text-gray-900">{bingo.name}</h3>
-          <p className="text-xs text-gray-500">Creado el {formatDate(bingo.created_at || bingo.start_time)}</p>
+          <h3 className="truncate text-lg font-bold text-white">{bingo.name}</h3>
+          <p className="text-xs text-mist">Creado el {formatDate(bingo.created_at || bingo.start_time)}</p>
         </div>
         <Menu placement="bottom-end">
           <MenuHandler>
-            <button aria-label={`Más opciones de ${bingo.name}`} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
+            <button aria-label={`Más opciones de ${bingo.name}`} className="rounded-lg p-1.5 text-mist hover:bg-white/10">
               <EllipsisVerticalIcon className="h-5 w-5" />
             </button>
           </MenuHandler>
@@ -359,7 +360,7 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
             <MenuItem onClick={onSaveAsTemplate} className="flex items-center gap-2">
               <DocumentDuplicateIcon className="h-4 w-4" /> Guardar como plantilla
             </MenuItem>
-            <MenuItem onClick={onDelete} className="flex items-center gap-2 text-red-600">
+            <MenuItem onClick={onDelete} className="flex items-center gap-2 text-red-300">
               <TrashIcon className="h-4 w-4" /> Eliminar
             </MenuItem>
           </MenuList>
@@ -368,40 +369,40 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <span className={`rounded-full px-2.5 py-1 font-semibold ${status[1]}`}>{status[0]}</span>
-        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-600">
+        <span className="rounded-full bg-ink-700 px-2.5 py-1 text-mist">
           {bingo.dimensions} · {bingo.bingo_values?.length || 0} valores
         </span>
         {drawn > 0 && (
-          <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-600">{drawn} balotas</span>
+          <span className="rounded-full bg-ink-700 px-2.5 py-1 text-mist">{drawn} balotas</span>
         )}
       </div>
 
       <button
         onClick={copyCode}
-        className="mt-4 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-left hover:bg-gray-100"
+        className="mt-4 flex items-center justify-between rounded-xl bg-ink-900 px-3 py-2 text-left hover:bg-white/10"
         aria-label={`Copiar código ${bingo.bingo_code}`}
       >
         <span>
-          <span className="block text-[11px] uppercase tracking-wide text-gray-500">Código de sala</span>
-          <span className="font-mono text-lg font-bold tracking-widest text-gray-900">{bingo.bingo_code}</span>
+          <span className="block text-[11px] uppercase tracking-wide text-mist">Código de sala</span>
+          <span className="font-mono text-lg font-bold tracking-widest text-white">{bingo.bingo_code}</span>
         </span>
         {copied ? (
-          <CheckIcon className="h-5 w-5 text-green-600" />
+          <CheckIcon className="h-5 w-5 text-green-400" />
         ) : (
-          <ClipboardDocumentIcon className="h-5 w-5 text-gray-400" />
+          <ClipboardDocumentIcon className="h-5 w-5 text-mist" />
         )}
       </button>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Link
           to={`/organizador/bingos/${bingo._id}/editar`}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-ink-500 px-3 py-2 text-sm font-semibold text-gray-200 hover:bg-white/5"
         >
           <PencilSquareIcon className="h-4 w-4" /> Configurar
         </Link>
         <Link
           to={`/organizador/bingos/${bingo._id}/jugar`}
-          className="flex items-center justify-center gap-1.5 rounded-xl bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-500"
+          className="k-btn flex gap-1.5 px-3 py-2"
         >
           <PlayIcon className="h-4 w-4" /> Jugar
         </Link>
@@ -412,22 +413,22 @@ function BingoCard({ bingo, onSaveAsTemplate, onDelete }) {
 
 function TemplateCard({ template, editable, onUse, onDelete }) {
   return (
-    <article className="flex flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200">
+    <article className="flex flex-col rounded-2xl bg-ink-800 p-5 shadow-sm ring-1 ring-ink-600">
       <div className="flex items-start gap-4">
         <CardPreview bingo={template} className="w-24 shrink-0" />
         <div className="min-w-0">
-          <h3 className="font-bold text-gray-900">{template.name}</h3>
-          <p className="text-xs text-gray-500">
+          <h3 className="font-bold text-white">{template.name}</h3>
+          <p className="text-xs text-mist">
             {template.dimensions} · {template.bingo_values?.length || 0} balotas
             {!editable && " · Catálogo"}
           </p>
-          {template.rules && <p className="mt-1 line-clamp-3 text-xs text-gray-600">{template.rules}</p>}
+          {template.rules && <p className="mt-1 line-clamp-3 text-xs text-mist">{template.rules}</p>}
         </div>
       </div>
       <div className={`mt-4 grid gap-2 ${editable ? "grid-cols-3" : "grid-cols-1"}`}>
         <button
           onClick={onUse}
-          className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+          className="k-btn px-3 py-2"
         >
           Usar
         </button>
@@ -435,13 +436,13 @@ function TemplateCard({ template, editable, onUse, onDelete }) {
           <>
             <Link
               to={`/organizador/plantillas/${template._id}/editar`}
-              className="rounded-xl border border-gray-300 px-3 py-2 text-center text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-xl border border-ink-500 px-3 py-2 text-center text-sm font-semibold text-gray-200 hover:bg-white/5"
             >
               Editar
             </Link>
             <button
               onClick={onDelete}
-              className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+              className="rounded-xl border border-ink-500 px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10"
             >
               Eliminar
             </button>
@@ -508,11 +509,11 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
       <DialogBody className="p-6">
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Nuevo bingo</h2>
-            <p className="text-sm text-gray-600">Dos pasos: ponle un nombre y elige cómo empezar. Todo se puede cambiar después.</p>
+            <h2 className="text-xl font-bold text-white">Nuevo bingo</h2>
+            <p className="text-sm text-mist">Dos pasos: ponle un nombre y elige cómo empezar. Todo se puede cambiar después.</p>
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="new-bingo-name" className="text-sm font-semibold text-gray-800">
+            <label htmlFor="new-bingo-name" className="text-sm font-semibold text-gray-100">
               1. Nombre del bingo
             </label>
             <input
@@ -525,11 +526,11 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
               maxLength={80}
               autoFocus
               placeholder="Ej.: Bingo navideño de la oficina"
-              className="rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+              className="rounded-xl border border-ink-500 px-4 py-2.5 focus:border-brand focus:ring-brand"
             />
           </div>
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold text-gray-800">2. ¿Cómo quieres empezar?</legend>
+            <legend className="mb-2 text-sm font-semibold text-gray-100">2. ¿Cómo quieres empezar?</legend>
             <div className="grid max-h-[46vh] gap-3 overflow-y-auto p-1 sm:grid-cols-2">
               <StartOption
                 checked={choice === "ai"}
@@ -538,7 +539,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
                 detail="Cuéntale con tus palabras qué bingo quieres: tema, tamaño, estilo. Luego puedes seguir pidiéndole cambios."
                 badge="Nuevo"
                 preview={
-                  <span className="flex h-20 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-white">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-dark text-ink-950">
                     <SparklesIcon className="h-9 w-9" />
                   </span>
                 }
@@ -567,7 +568,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
                 title="Desde cero"
                 detail="Para quien quiere armar todo: tamaño, balotas, textos o imágenes."
                 preview={
-                  <span className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-gray-400">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-ink-500 text-mist">
                     <WrenchScrewdriverIcon className="h-7 w-7" />
                   </span>
                 }
@@ -576,7 +577,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
           </fieldset>
           {choice === "ai" && (
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="new-bingo-description" className="text-sm font-semibold text-gray-800">
+              <label htmlFor="new-bingo-description" className="text-sm font-semibold text-gray-100">
                 3. ¿Cómo quieres tu bingo?
               </label>
               <textarea
@@ -589,7 +590,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
                 rows={3}
                 maxLength={1500}
                 placeholder={`Ej.: ${ASSISTANT_EXAMPLES[0]}`}
-                className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:border-indigo-600 focus:ring-indigo-600"
+                className="rounded-xl border border-ink-500 px-4 py-2.5 text-sm focus:border-brand focus:ring-brand"
               />
               <div className="flex flex-wrap gap-1.5">
                 {ASSISTANT_EXAMPLES.slice(1).map((example) => (
@@ -597,7 +598,7 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
                     key={example}
                     type="button"
                     onClick={() => setDescription(example)}
-                    className="rounded-full bg-indigo-50 px-3 py-1 text-xs text-indigo-800 hover:bg-indigo-100"
+                    className="rounded-full bg-brand/10 px-3 py-1 text-xs text-brand-light hover:bg-brand/20"
                   >
                     {example}
                   </button>
@@ -605,19 +606,19 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
               </div>
             </div>
           )}
-          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
           <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-gray-300 px-4 py-2.5 font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-xl border border-ink-500 px-4 py-2.5 font-semibold text-gray-200 hover:bg-white/5"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="k-btn px-5 py-2.5 disabled:opacity-60"
             >
               {submitting ? (choice === "ai" ? "La IA está armando tu bingo (unos segundos)…" : "Creando…") : "Crear bingo"}
             </button>
@@ -631,22 +632,22 @@ function CreateBingoDialog({ open, initialTemplate, templates, onClose, onCreate
 function StartOption({ checked, onChange, title, detail, badge, preview }) {
   return (
     <label
-      className={`relative flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 transition focus-within:ring-2 focus-within:ring-indigo-300 ${
-        checked ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+      className={`relative flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 transition focus-within:ring-2 focus-within:ring-brand/50 ${
+        checked ? "border-brand bg-brand/10" : "border-ink-600 hover:border-mist hover:bg-white/5"
       }`}
     >
       <input type="radio" name="start-from" checked={checked} onChange={onChange} className="sr-only" />
       <span className="shrink-0">{preview}</span>
       <span className="min-w-0">
         {badge && (
-          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-bold text-brand-light">
             <StarIcon className="h-3 w-3" /> {badge}
           </span>
         )}
-        <span className="block font-semibold text-gray-900">{title}</span>
-        <span className="line-clamp-3 block text-xs text-gray-600">{detail}</span>
+        <span className="block font-semibold text-white">{title}</span>
+        <span className="line-clamp-3 block text-xs text-mist">{detail}</span>
       </span>
-      {checked && <CheckIcon className="absolute right-2 top-2 h-5 w-5 text-indigo-600" />}
+      {checked && <CheckIcon className="absolute right-2 top-2 h-5 w-5 text-brand" />}
     </label>
   );
 }
@@ -654,15 +655,15 @@ function StartOption({ checked, onChange, title, detail, badge, preview }) {
 const SkeletonGrid = () => (
   <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
     {[0, 1, 2].map((i) => (
-      <div key={i} className="h-48 animate-pulse rounded-2xl bg-gray-200" />
+      <div key={i} className="h-48 animate-pulse rounded-2xl bg-ink-600" />
     ))}
   </div>
 );
 
 const EmptyState = ({ title, text, action }) => (
-  <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-gray-300 bg-white px-6 py-10 text-center">
-    <p className="text-lg font-semibold text-gray-900">{title}</p>
-    <p className="max-w-md text-gray-600">{text}</p>
+  <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-ink-500 bg-ink-800 px-6 py-10 text-center">
+    <p className="text-lg font-semibold text-white">{title}</p>
+    <p className="max-w-md text-mist">{text}</p>
     {action}
   </div>
 );

@@ -104,7 +104,7 @@ function figureSvg(size, indices) {
   for (let i = 0; i < size * size; i++) {
     const x = gap + (i % size) * (cell + gap);
     const y = gap + Math.floor(i / size) * (cell + gap);
-    const fill = marked.has(i) ? "#4f46e5" : "#e5e7eb";
+    const fill = marked.has(i) ? "#F49A32" : "#e5e7eb";
     rects += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3" fill="${fill}"/>`;
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}"><rect width="${total}" height="${total}" rx="6" fill="#ffffff"/>${rects}</svg>`;

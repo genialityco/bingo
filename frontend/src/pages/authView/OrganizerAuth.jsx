@@ -95,15 +95,15 @@ export const OrganizerAuth = ({ mode }) => {
           type="button"
           onClick={handleGoogle}
           disabled={submitting}
-          className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-ink-500 bg-ink-800 px-4 py-3 font-semibold text-gray-200 transition hover:bg-white/5 disabled:opacity-60"
         >
           <GoogleLogo />
           {isRegister ? "Registrarme con Google" : "Ingresar con Google"}
         </button>
-        <div className="my-5 flex items-center gap-3 text-sm text-gray-500">
-          <span className="h-px flex-1 bg-gray-200" />
+        <div className="my-5 flex items-center gap-3 text-sm text-mist">
+          <span className="h-px flex-1 bg-ink-600" />
           o con tu correo
-          <span className="h-px flex-1 bg-gray-200" />
+          <span className="h-px flex-1 bg-ink-600" />
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -139,18 +139,18 @@ export const OrganizerAuth = ({ mode }) => {
             required
           />
           {isRegister && (
-            <p className="-mt-2 text-xs text-gray-500">Mínimo 6 caracteres.</p>
+            <p className="-mt-2 text-xs text-mist">Mínimo 6 caracteres.</p>
           )}
           <FormError>{error}</FormError>
           {notice && (
-            <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
+            <p role="status" className="rounded-lg bg-green-500/10 px-3 py-2 text-sm text-green-300">
               {notice}
             </p>
           )}
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white shadow-lg shadow-indigo-600/30 hover:bg-indigo-500 disabled:opacity-60 transition"
+            className="k-btn px-4 py-3 disabled:opacity-60"
           >
             {submitting
               ? "Un momento…"
@@ -160,18 +160,18 @@ export const OrganizerAuth = ({ mode }) => {
           </button>
         </form>
 
-        <div className="mt-5 flex flex-col items-center gap-2 text-sm text-gray-600">
+        <div className="mt-5 flex flex-col items-center gap-2 text-sm text-mist">
           {isRegister ? (
-            <Link to="/organizador/ingresar" state={location.state} className="hover:text-gray-900">
-              ¿Ya tienes cuenta? <span className="font-semibold text-indigo-600">Ingresa</span>
+            <Link to="/organizador/ingresar" state={location.state} className="hover:text-white">
+              ¿Ya tienes cuenta? <span className="font-semibold text-brand">Ingresa</span>
             </Link>
           ) : (
             <>
-              <button type="button" onClick={handleReset} className="hover:text-gray-900">
+              <button type="button" onClick={handleReset} className="hover:text-white">
                 ¿Olvidaste tu contraseña?
               </button>
-              <Link to="/organizador/registro" state={location.state} className="hover:text-gray-900">
-                ¿No tienes cuenta? <span className="font-semibold text-indigo-600">Créala gratis</span>
+              <Link to="/organizador/registro" state={location.state} className="hover:text-white">
+                ¿No tienes cuenta? <span className="font-semibold text-brand">Créala gratis</span>
               </Link>
             </>
           )}

@@ -3,7 +3,7 @@ import { Ball } from "../../../components/Bingo/Ball";
 import { ballColor, isLongText } from "../../../components/Bingo/ballUtils";
 
 export const Panel = ({ title, action, children, className = "" }) => (
-  <section className={`rounded-3xl bg-[#0a0e1f]/55 p-4 text-white ring-1 ring-white/10 backdrop-blur-md ${className}`}>
+  <section className={`rounded-3xl bg-ink-950/55 p-4 text-white ring-1 ring-white/10 backdrop-blur-md ${className}`}>
     {(title || action) && (
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">{title}</h2>
@@ -118,10 +118,10 @@ export const ActivityFeed = ({ logs }) =>
   );
 
 const TOAST_COLORS = {
-  info: "bg-[#1e2547] ring-white/15",
+  info: "bg-ink-700 ring-white/15",
   success: "bg-green-700 ring-green-400/40",
   error: "bg-red-700 ring-red-400/40",
-  warning: "bg-amber-600 ring-amber-300/40",
+  warning: "bg-brand-dark ring-brand/40",
 };
 
 // Aviso breve arriba de la pantalla (no tapa el cartón).
@@ -158,7 +158,7 @@ export const Sheet = ({ open, onClose, title, children }) => (
         onClick={onClose}
       >
         <motion.div
-          className="max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl bg-[#0f1430] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-white ring-1 ring-white/10"
+          className="max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl bg-ink-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-white ring-1 ring-white/10"
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
           exit={{ y: "100%" }}
@@ -190,14 +190,14 @@ export const BingoButton = ({ onClick, disabled, pending, ready, large }) => (
     onClick={onClick}
     disabled={disabled}
     whileTap={{ scale: 0.95 }}
-    className={`relative w-full overflow-hidden rounded-2xl font-black uppercase tracking-wide shadow-2xl transition-colors disabled:cursor-not-allowed ${
+    className={`relative w-full overflow-hidden rounded-2xl font-display font-extrabold uppercase shadow-2xl transition-colors disabled:cursor-not-allowed ${
       large ? "py-4 text-3xl" : "py-3 text-2xl"
     } ${
       pending
         ? "bg-white/15 text-white/60"
         : ready
-          ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#451a03] shadow-amber-500/40 ring-4 ring-amber-200/60"
-          : "bg-gradient-to-b from-green-500 to-green-700 text-white shadow-green-900/40"
+          ? "bg-brand text-ink-950 shadow-brand/40 ring-4 ring-brand-light/60"
+          : "bg-ink-700 text-cream shadow-black/40 ring-2 ring-inset ring-brand/70 hover:bg-ink-600"
     }`}
   >
     {ready && !pending && (

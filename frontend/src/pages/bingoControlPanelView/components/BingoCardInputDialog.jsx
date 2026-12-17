@@ -71,7 +71,7 @@ export const BingoCardInputDialog = ({ isOpen, onClose, bingoId }) => {
             Buscar
           </Button>
         </div>
-        {notFound && <p className="text-sm text-red-600">No hay un cartón con ese código en esta sala.</p>}
+        {notFound && <p className="text-sm text-red-300">No hay un cartón con ese código en esta sala.</p>}
         {cardboardDetails && (
           <BingoCardStatic
             bingoCard={cardboardDetails.game_card_values}

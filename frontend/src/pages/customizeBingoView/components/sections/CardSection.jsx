@@ -74,13 +74,13 @@ const CardSection = ({ nameError }) => {
           value={bingo.name || ""}
           onChange={(e) => updateBingo((prev) => ({ ...prev, name: e.target.value }))}
           placeholder="Ej.: Bingo de fin de año"
-          className={`w-full max-w-lg rounded-xl border px-4 py-2.5 focus:ring-indigo-600 ${
+          className={`w-full max-w-lg rounded-xl border px-4 py-2.5 focus:ring-brand ${
             nameError
               ? "border-red-400 focus:border-red-500"
-              : "border-gray-300 focus:border-indigo-600"
+              : "border-ink-500 focus:border-brand"
           }`}
         />
-        {nameError && <p className="mt-1.5 text-sm text-red-600">{nameError}</p>}
+        {nameError && <p className="mt-1.5 text-sm text-red-300">{nameError}</p>}
       </SectionCard>
 
       <SectionCard>
@@ -99,21 +99,21 @@ const CardSection = ({ nameError }) => {
                 onClick={() => changeSize(size)}
                 className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition ${
                   active
-                    ? "border-indigo-600 bg-indigo-50"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-brand bg-brand/10"
+                    : "border-ink-600 hover:border-mist"
                 }`}
               >
                 <span className={`grid ${GRID_COLS[n]} gap-0.5`}>
                   {Array.from({ length: n * n }, (_, i) => (
                     <span
                       key={i}
-                      className={`h-2 w-2 rounded-[2px] ${active ? "bg-indigo-500" : "bg-gray-300"}`}
+                      className={`h-2 w-2 rounded-[2px] ${active ? "bg-brand" : "bg-ink-500"}`}
                     />
                   ))}
                 </span>
                 <span>
-                  <span className="block font-semibold text-gray-900">{size}</span>
-                  <span className="block text-xs text-gray-500">{n * n} casillas</span>
+                  <span className="block font-semibold text-white">{size}</span>
+                  <span className="block text-xs text-mist">{n * n} casillas</span>
                 </span>
               </button>
             );
@@ -127,7 +127,7 @@ const CardSection = ({ nameError }) => {
           hint="Toca una casilla para volverla libre: no lleva valor y cuenta como marcada desde el inicio (como el centro del bingo clásico)."
         />
         <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-          <div className={`grid ${GRID_COLS[side]} w-full max-w-[18rem] gap-1.5 rounded-xl bg-gray-900 p-2.5`}>
+          <div className={`grid ${GRID_COLS[side]} w-full max-w-[18rem] gap-1.5 rounded-xl bg-ink-950 p-2.5`}>
             {Array.from({ length: side * side }, (_, index) => {
               const free = disabled.includes(index);
               return (
@@ -139,8 +139,8 @@ const CardSection = ({ nameError }) => {
                   aria-label={`Casilla ${index + 1}${free ? " (libre)" : ""}`}
                   className={`flex aspect-square items-center justify-center rounded-md text-xs font-bold transition ${
                     free
-                      ? "bg-amber-400 text-amber-950"
-                      : "bg-white text-gray-300 hover:bg-indigo-100"
+                      ? "bg-brand text-ink-950"
+                      : "bg-ink-800 text-mist/60 hover:bg-brand/20"
                   }`}
                 >
                   {free ? "LIBRE" : index + 1}
@@ -148,13 +148,13 @@ const CardSection = ({ nameError }) => {
               );
             })}
           </div>
-          <div className="text-sm text-gray-600">
+          <div className="text-sm text-mist">
             <p>
-              <span className="font-semibold text-gray-900">{disabled.length}</span>{" "}
+              <span className="font-semibold text-white">{disabled.length}</span>{" "}
               {disabled.length === 1 ? "celda libre" : "celdas libres"}
             </p>
             <p>
-              <span className="font-semibold text-gray-900">{playableCells(bingo)}</span>{" "}
+              <span className="font-semibold text-white">{playableCells(bingo)}</span>{" "}
               casillas con valor por cartón
             </p>
             {disabled.length > 0 && (
@@ -163,7 +163,7 @@ const CardSection = ({ nameError }) => {
                 onClick={() =>
                   updateBingo((prev) => ({ ...prev, positions_disabled: [] }))
                 }
-                className="mt-2 font-semibold text-indigo-600 hover:text-indigo-500"
+                className="mt-2 font-semibold text-brand hover:text-white"
               >
                 Quitar todas
               </button>

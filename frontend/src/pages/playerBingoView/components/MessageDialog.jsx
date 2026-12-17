@@ -22,21 +22,21 @@ export function MessageDialog({ open, onNewCardboard, getExistingCardboard }) {
         {!showInputCode ? (
           <div className="flex flex-col text-center gap-5">
             <div>
-              <h2 className="text-xl font-bold text-gray-900">¿Cómo quieres jugar?</h2>
-              <p className="mt-1 text-sm text-gray-600">
+              <h2 className="text-xl font-bold text-white">¿Cómo quieres jugar?</h2>
+              <p className="mt-1 text-sm text-mist">
                 Te damos un cartón nuevo, o recupera el tuyo con su código.
               </p>
             </div>
             <div className="flex flex-col gap-3">
               <button
                 onClick={onNewCardboard}
-                className="rounded-xl bg-green-600 px-4 py-3 font-semibold text-white hover:bg-green-500"
+                className="k-btn px-4 py-3"
               >
                 Dame un cartón nuevo
               </button>
               <button
                 onClick={() => setShowInputCode(true)}
-                className="rounded-xl border border-gray-300 px-4 py-3 font-semibold text-gray-700 hover:bg-gray-50"
+                className="rounded-xl border border-ink-500 px-4 py-3 font-semibold text-gray-200 hover:bg-white/5"
               >
                 Ya tengo un cartón
               </button>
@@ -45,8 +45,8 @@ export function MessageDialog({ open, onNewCardboard, getExistingCardboard }) {
         ) : (
           <form onSubmit={handleUseExistingCardboard} className="flex flex-col gap-4">
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Recupera tu cartón</h2>
-              <p className="mt-1 text-sm text-gray-600">
+              <h2 className="text-xl font-bold text-white">Recupera tu cartón</h2>
+              <p className="mt-1 text-sm text-mist">
                 Escribe el código que aparece en tu cartón.
               </p>
             </div>
@@ -60,20 +60,20 @@ export function MessageDialog({ open, onNewCardboard, getExistingCardboard }) {
               autoFocus
               autoComplete="off"
               placeholder="Código del cartón"
-              className="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-center text-lg font-semibold tracking-widest uppercase placeholder:normal-case placeholder:tracking-normal placeholder:font-normal"
+              className="w-full rounded-xl border border-ink-500 px-4 py-2.5 text-center text-lg font-semibold tracking-widest uppercase placeholder:normal-case placeholder:tracking-normal placeholder:font-normal"
             />
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setShowInputCode(false)}
-                className="flex-1 rounded-xl border border-gray-300 px-4 py-2.5 font-semibold text-gray-700 hover:bg-gray-50"
+                className="flex-1 rounded-xl border border-ink-500 px-4 py-2.5 font-semibold text-gray-200 hover:bg-white/5"
               >
                 Volver
               </button>
               <button
                 type="submit"
                 disabled={submitting || !code.trim()}
-                className="flex-1 rounded-xl bg-gray-900 px-4 py-2.5 font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                className="k-btn flex-1 px-4 py-2.5 disabled:opacity-50"
               >
                 {submitting ? "Buscando…" : "Usar este cartón"}
               </button>

@@ -64,7 +64,7 @@ export const JoinGame = () => {
             onChange={(e) => setCode(e.target.value)}
             autoComplete="off"
             autoFocus={!code}
-            className="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-center text-lg font-semibold tracking-widest uppercase focus:border-green-600 focus:ring-green-600"
+            className="w-full rounded-xl border border-ink-500 px-4 py-2.5 text-center text-lg font-semibold tracking-widest uppercase focus:border-brand focus:ring-brand"
           />
           <Field
             id="join-name"
@@ -80,7 +80,7 @@ export const JoinGame = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-green-600 px-4 py-3 font-semibold text-white shadow-lg shadow-green-600/30 hover:bg-green-500 disabled:opacity-60 transition"
+            className="k-btn px-4 py-3.5 disabled:opacity-60"
           >
             {submitting ? "Entrando…" : "¡A jugar!"}
           </button>

@@ -36,9 +36,9 @@ const ADVANCED_OPTIONS = [
 
 const ValuePreview = ({ type, value }) =>
   type === "image" ? (
-    <img src={value} alt="" className="h-10 w-10 rounded-md border border-gray-200 object-cover" />
+    <img src={value} alt="" className="h-10 w-10 rounded-md border border-ink-600 object-cover" />
   ) : (
-    <span className="truncate font-semibold text-gray-900">{value || "—"}</span>
+    <span className="truncate font-semibold text-white">{value || "—"}</span>
   );
 
 // Paso 2: las balotas (valores) del bingo (lo que va en los cartones y en las balotas).
@@ -146,8 +146,8 @@ const ValuesSection = () => {
       <div
         className={`flex flex-wrap items-start gap-3 sm:flex-nowrap rounded-2xl border px-4 py-3 text-sm ${
           enough
-            ? "border-green-200 bg-green-50 text-green-800"
-            : "border-amber-200 bg-amber-50 text-amber-900"
+            ? "border-green-400/40 bg-green-500/10 text-green-200"
+            : "border-brand/40 bg-brand/10 text-brand-light"
         }`}
       >
         {enough ? (
@@ -168,7 +168,7 @@ const ValuesSection = () => {
           <button
             type="button"
             onClick={addRecommended}
-            className="ml-auto shrink-0 rounded-xl bg-amber-500 px-4 py-2 font-semibold text-white hover:bg-amber-600"
+            className="k-btn ml-auto shrink-0 px-4 py-2"
           >
             Agregar {DEFAULT_BALLOTS[side]} balotas
           </button>
@@ -181,11 +181,11 @@ const ValuesSection = () => {
           hint={`La forma rápida de armar el juego. Para un cartón de ${side}x${side} recomendamos ${DEFAULT_BALLOTS[side]} balotas.`}
         />
         <form onSubmit={generate} className="flex flex-wrap items-end gap-4">
-          <div className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+          <div className="flex flex-col gap-1 text-sm font-medium text-gray-200">
             Tipo de balotas
             <Segmented options={BALLOT_KINDS} value={kind} onChange={setKind} />
           </div>
-          <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+          <label className="flex flex-col gap-1 text-sm font-medium text-gray-200">
             Cantidad
             <input
               type="number"
@@ -193,22 +193,22 @@ const ValuesSection = () => {
               max={MAX_BALLOTS}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-28 rounded-xl border border-gray-300 px-3 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+              className="w-28 rounded-xl border border-ink-500 px-3 py-2.5 focus:border-brand focus:ring-brand"
             />
           </label>
           <button
             type="submit"
-            className="rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+            className="k-btn px-4 py-2.5"
           >
             Agregar balotas
           </button>
         </form>
-        <p className="mt-3 text-sm text-gray-500">
+        <p className="mt-3 text-sm text-mist">
           {kind === "bingo"
             ? `Cada balota lleva la letra de su columna (${[..."BINGO"].slice(0, side).join(", ")}) y su número solo sale en esa columna del cartón.`
             : "Balotas solo con el número, que puede salir en cualquier casilla del cartón."}
         </p>
-        {genMessage && <p className="mt-2 text-sm text-gray-600">{genMessage}</p>}
+        {genMessage && <p className="mt-2 text-sm text-mist">{genMessage}</p>}
       </SectionCard>
 
       <SectionCard>
@@ -221,7 +221,7 @@ const ValuesSection = () => {
                 <button
                   type="button"
                   onClick={removeAll}
-                  className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                  className="rounded-xl px-3 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10"
                 >
                   Quitar todos
                 </button>
@@ -229,7 +229,7 @@ const ValuesSection = () => {
               <button
                 type="button"
                 onClick={() => setDialog({ open: true, index: null })}
-                className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+                className="k-btn flex gap-1.5 px-3.5 py-2"
               >
                 <PlusIcon className="h-4 w-4" /> Balota personalizada
               </button>
@@ -237,19 +237,19 @@ const ValuesSection = () => {
           }
         />
 
-        <div className="mb-5 rounded-xl bg-gray-50 p-4">
+        <div className="mb-5 rounded-xl bg-ink-900 p-4">
           <ul className="grid gap-4 sm:grid-cols-3">
             {ADVANCED_OPTIONS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-2.5">
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
                 <div className="text-sm">
-                  <p className="font-semibold text-gray-900">{title}</p>
-                  <p className="text-gray-600">{text}</p>
+                  <p className="font-semibold text-white">{title}</p>
+                  <p className="text-mist">{text}</p>
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-gray-600">
+          <p className="mt-4 text-sm text-mist">
             Usa «Balota personalizada» para crear una nueva o el lápiz para editar una de la lista. También puedes
             mostrar algo distinto en la balota y en el cartón (por ejemplo, una pista y su respuesta) y elegir en qué
             casillas puede caer.
@@ -257,18 +257,18 @@ const ValuesSection = () => {
         </div>
 
         {values.length === 0 ? (
-          <div className="rounded-xl border-2 border-dashed border-gray-200 px-6 py-10 text-center text-sm text-gray-500">
+          <div className="rounded-xl border-2 border-dashed border-ink-600 px-6 py-10 text-center text-sm text-mist">
             Aún no hay balotas. Agrégalas arriba o crea una personalizada.
           </div>
         ) : (
           <>
-            <div className="hidden grid-cols-[3rem_1fr_1fr_auto] gap-3 border-b border-gray-100 px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 sm:grid">
+            <div className="hidden grid-cols-[3rem_1fr_1fr_auto] gap-3 border-b border-ink-600 px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-mist sm:grid">
               <span>#</span>
               <span>En el cartón</span>
               <span>En la balota</span>
               <span className="w-20" />
             </div>
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-ink-600">
               {pageItems.map((item, i) => {
                 const index = currentPage * PAGE_SIZE + i;
                 return (
@@ -276,16 +276,16 @@ const ValuesSection = () => {
                     key={item._id || `new-${index}`}
                     className="grid grid-cols-[2rem_1fr_auto] items-center gap-3 px-3 py-2.5 sm:grid-cols-[3rem_1fr_1fr_auto]"
                   >
-                    <span className="text-xs text-gray-400">{index + 1}</span>
+                    <span className="text-xs text-mist">{index + 1}</span>
                     <div className="flex min-w-0 items-center gap-2">
                       <ValuePreview type={item.carton_type} value={item.carton_value} />
-                      <span className="hidden rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500 md:inline">
+                      <span className="hidden rounded-full bg-ink-700 px-2 py-0.5 text-[11px] text-mist md:inline">
                         {typeLabel(item.carton_type)}
                       </span>
                       {item.positions?.length > 0 && (
                         <span
                           title={`Casillas fijas: ${item.positions.map((p) => p + 1).join(", ")}`}
-                          className="flex items-center gap-0.5 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700"
+                          className="flex items-center gap-0.5 rounded-full bg-brand/10 px-2 py-0.5 text-[11px] text-brand"
                         >
                           <MapPinIcon className="h-3 w-3" /> {item.positions.length}
                         </span>
@@ -293,7 +293,7 @@ const ValuesSection = () => {
                     </div>
                     <div className="hidden min-w-0 items-center gap-2 sm:flex">
                       {item.ballot_type === item.carton_type && item.ballot_value === item.carton_value ? (
-                        <span className="text-sm text-gray-400">Igual</span>
+                        <span className="text-sm text-mist">Igual</span>
                       ) : (
                         <ValuePreview type={item.ballot_type} value={item.ballot_value} />
                       )}
@@ -302,7 +302,7 @@ const ValuesSection = () => {
                       <button
                         type="button"
                         onClick={() => setDialog({ open: true, index })}
-                        className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
+                        className="rounded-lg p-2 text-mist hover:bg-white/10"
                         aria-label="Editar balota"
                       >
                         <PencilSquareIcon className="h-4 w-4" />
@@ -310,7 +310,7 @@ const ValuesSection = () => {
                       <button
                         type="button"
                         onClick={() => removeValue(index)}
-                        className="rounded-lg p-2 text-red-500 hover:bg-red-50"
+                        className="rounded-lg p-2 text-red-300 hover:bg-red-500/10"
                         aria-label="Quitar balota"
                       >
                         <TrashIcon className="h-4 w-4" />

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import CardCodeBadge from "./CardCodeBadge";
+import { brandImage } from "../../../utils/brandImages";
 import {
   resolveGridStyle,
   ensureCardFont,
@@ -51,7 +52,7 @@ const FreeCell = ({ cell, appearance, gs, cq }) => {
         />
       )}
       {cell.default_image && (
-        <img src={cell.default_image} alt="Casilla libre" className="relative h-3/4 w-3/4 object-contain" />
+        <img src={brandImage(cell.default_image)} alt="Casilla libre" className="relative h-3/4 w-3/4 object-contain" />
       )}
     </>
   );
@@ -186,7 +187,7 @@ export const PlayerBingoCard = ({
         {/* Banner / Header Image */}
         {bingoAppearance?.banner && (
           <img
-            src={bingoAppearance.banner}
+            src={brandImage(bingoAppearance.banner)}
             alt="Banner"
             className="w-full h-auto"
           />
@@ -282,7 +283,7 @@ export const PlayerBingoCard = ({
         <div className="relative">
           {bingoAppearance?.footer && (
             <img
-              src={bingoAppearance.footer}
+              src={brandImage(bingoAppearance.footer)}
               alt="Footer"
               className="w-full h-auto"
             />
@@ -290,7 +291,7 @@ export const PlayerBingoCard = ({
           {/* Número del cartón por defecto (sin code_style) */}
           {!bingoAppearance?.code_style && (
           <div className={`
-            ${bingoAppearance?.footer ? "absolute bottom-1 right-2" : "text-right px-3 pb-2"}
+            card-code-label ${bingoAppearance?.footer ? "absolute bottom-1 right-2" : "text-right px-3 pb-2"}
             text-[10px] md:text-xs font-bold
           `}>
             <span className="bg-black/50 text-white/80 px-2 py-0.5 rounded">

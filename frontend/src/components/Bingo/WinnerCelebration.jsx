@@ -4,13 +4,13 @@ import { PlayerBingoCard } from "../../pages/playerBingoView/components/PlayerBi
 import { resolveGridStyle } from "../../utils/cardTheme";
 import { Confetti } from "./Confetti";
 
-const PARTY = ["#fde047", "#f472b6", "#60a5fa", "#34d399", "#f97316", "#a78bfa"];
+const PARTY = ["#F49A32", "#FBC27D", "#F0EDE5", "#60a5fa", "#34d399", "#f472b6"];
 
 // Colores del evento (fila de letras del cartón) más dorado; si el bingo no los
 // personalizó, los de fiesta.
 const celebrationColors = (appearance) => {
   const brand = [...new Set(resolveGridStyle(appearance?.grid_style).header_colors)];
-  return brand.length >= 3 ? [...brand, "#fde047", "#ffffff"] : PARTY;
+  return brand.length >= 3 ? [...brand, "#F49A32", "#ffffff"] : PARTY;
 };
 
 const Rays = ({ reduceMotion }) => (
@@ -61,7 +61,7 @@ export const WinnerCelebration = ({ name, isMe, appearance, cells, figureIndexes
             transition={{ type: "spring", stiffness: 180, damping: 9, delay: 0.1 }}
           >
             <TrophyIcon
-              className={`text-amber-300 drop-shadow-[0_0_35px_rgba(252,211,77,.75)] ${
+              className={`text-brand drop-shadow-[0_0_35px_rgba(244,154,50,.75)] ${
                 cells ? "h-16 w-16 sm:h-24 sm:w-24 lg:h-36 lg:w-36" : "h-28 w-28 lg:h-40 lg:w-40"
               }`}
             />
@@ -84,7 +84,7 @@ export const WinnerCelebration = ({ name, isMe, appearance, cells, figureIndexes
           </h2>
           <motion.p
             {...pop(0.9)}
-            className="mt-4 max-w-full break-words bg-gradient-to-b from-amber-200 to-amber-400 bg-clip-text pb-1 text-3xl font-black leading-tight text-transparent sm:text-5xl lg:text-6xl"
+            className="mt-4 max-w-full break-words bg-gradient-to-b from-brand-light to-brand bg-clip-text pb-1 text-3xl font-black leading-tight text-transparent sm:text-5xl lg:text-6xl"
           >
             {name}
           </motion.p>

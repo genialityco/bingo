@@ -1,22 +1,21 @@
 import mongoose from "mongoose";
 import { gridStyleSchema } from "./gridStyle";
 import { codeStyleSchema } from "./codeStyle";
+import { DEFAULT_BANNER, DEFAULT_CARD_COLOR, DEFAULT_FOOTER, DEFAULT_FREE_CELL } from "./brandDefaults";
 
 const { Schema, Types } = mongoose;
 
 // Subesquemas
 const bingoAppearanceSchema = new Schema({
-  background_color: { type: String, default: "#00bcd4" },
+  background_color: { type: String, default: DEFAULT_CARD_COLOR },
   background_image: { type: String, default: null },
   banner: {
     type: String,
-    default:
-      "https://firebasestorage.googleapis.com/v0/b/magnetic-be10a.appspot.com/o/bingo%2Fimages%2Fdefault%2FBanner_Bingo.jpg?alt=media&token=6db9ac84-6b19-46ee-986d-3b8fd581721d",
+    default: DEFAULT_BANNER,
   },
   footer: {
     type: String,
-    default:
-      "https://firebasestorage.googleapis.com/v0/b/magnetic-be10a.appspot.com/o/bingo%2Fimages%2Fdefault%2FFooter_Bingo.jpg?alt=media&token=6b485484-8417-417a-bf67-8da901257f8a",
+    default: DEFAULT_FOOTER,
   },
   dial_image: { type: String, default: null },
   // Imagen o texto de las celdas libres (tienen prioridad sobre positions_disabled[].default_image).
@@ -74,8 +73,7 @@ const bingoPositionsDisabledSchema = new Schema({
   },
   default_image: {
     type: String,
-    default:
-      "https://firebasestorage.googleapis.com/v0/b/magnetic-be10a.appspot.com/o/logos%2FLOGOS%20MAGNETIC-03.png?alt=media&token=2cc96a2f-cc4f-4883-8ce1-3bd2f8b07a6f",
+    default: DEFAULT_FREE_CELL,
   },
 });
 

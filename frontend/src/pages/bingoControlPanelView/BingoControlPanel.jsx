@@ -26,6 +26,7 @@ import { useDrawSounds } from "./components/useDrawSounds";
 import { BallotBoard } from "./components/BallotBoard";
 import { ClaimSpotlight, ClaimsList, claimKey } from "../../components/Bingo/Claims";
 import { JoinQr, JoinQrScreen } from "../../components/Bingo/JoinQr";
+import { PoweredBy } from "../../components/Brand";
 import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { BingoCardDialog } from "./components/BingoCardDialog";
@@ -40,7 +41,7 @@ const toClaimStatus = (status) =>
   status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
 
 const Panel = ({ title, action, children, className = "" }) => (
-  <section className={`rounded-3xl bg-[#0a0e1f]/45 p-4 ring-1 ring-white/10 backdrop-blur-md ${className}`}>
+  <section className={`rounded-3xl bg-ink-950/45 p-4 ring-1 ring-white/10 backdrop-blur-md ${className}`}>
     {(title || action) && (
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">{title}</h2>
@@ -269,13 +270,13 @@ export const BingoControlPanel = () => {
           <IconButton as={Link} to="/organizador" label="Volver a Mis bingos">
             <ArrowLeftIcon className="h-5 w-5" />
           </IconButton>
-          <h1 className="truncate text-2xl font-black tracking-tight">{bingo?.name}</h1>
+          <h1 className="truncate text-xl font-bold">{bingo?.name}</h1>
         </div>
 
         {players !== null && (
           <div
             title="Jugadores conectados a la sala"
-            className="flex items-center gap-2.5 rounded-2xl bg-[#0a0e1f]/45 px-4 py-2 ring-1 ring-white/10 backdrop-blur-md"
+            className="flex items-center gap-2.5 rounded-2xl bg-ink-950/45 px-4 py-2 ring-1 ring-white/10 backdrop-blur-md"
           >
             <UserGroupIcon className="h-6 w-6 text-green-400" />
             <div className="leading-tight">
@@ -286,7 +287,7 @@ export const BingoControlPanel = () => {
         )}
 
         {bingo?.bingo_code && (
-          <div className="flex items-center gap-4 rounded-2xl bg-[#0a0e1f]/45 px-5 py-2 ring-1 ring-white/10 backdrop-blur-md">
+          <div className="flex items-center gap-4 rounded-2xl bg-ink-950/45 px-5 py-2 ring-1 ring-white/10 backdrop-blur-md">
             <div className="text-right leading-tight">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Únete en</p>
               <p className="font-semibold text-white/90">{window.location.host}/jugar</p>
@@ -294,7 +295,7 @@ export const BingoControlPanel = () => {
             <div className="h-10 w-px bg-white/15" />
             <div className="leading-tight">
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Código</p>
-              <p className="font-mono text-3xl font-black tracking-[0.25em] text-amber-300">{bingo.bingo_code}</p>
+              <p className="font-mono text-3xl font-black tracking-[0.25em] text-brand">{bingo.bingo_code}</p>
             </div>
             <button
               type="button"
@@ -395,6 +396,7 @@ export const BingoControlPanel = () => {
           >
             <ClaimsList claims={claims} onView={viewCardboard} />
           </Panel>
+          <PoweredBy className="shrink-0 self-end" />
         </div>
       </main>
 

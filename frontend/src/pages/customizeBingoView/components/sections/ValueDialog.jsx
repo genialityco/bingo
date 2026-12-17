@@ -45,15 +45,15 @@ const ValueInput = ({ type, value, onType, onValue, error }) => {
       />
       {type === "image" ? (
         <div className="flex items-center gap-3">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-ink-600 bg-ink-900">
             {value ? (
               <img src={value} alt="" className="h-full w-full object-cover" />
             ) : (
-              <PhotoIcon className="h-7 w-7 text-gray-300" />
+              <PhotoIcon className="h-7 w-7 text-mist/60" />
             )}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <label className="cursor-pointer self-start rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+            <label className="cursor-pointer self-start rounded-lg border border-ink-500 px-3 py-1.5 text-sm font-semibold text-gray-200 hover:bg-white/5">
               Subir imagen
               <input type="file" accept="image/*" className="hidden" onChange={onFile} />
             </label>
@@ -62,7 +62,7 @@ const ValueInput = ({ type, value, onType, onValue, error }) => {
               placeholder="o pega la URL de una imagen"
               value={isUrl ? value : ""}
               onChange={(e) => onValue(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-indigo-600 focus:ring-indigo-600"
+              className="w-full rounded-lg border border-ink-500 px-3 py-1.5 text-sm focus:border-brand focus:ring-brand"
             />
           </div>
         </div>
@@ -73,10 +73,10 @@ const ValueInput = ({ type, value, onType, onValue, error }) => {
           placeholder={type === "default" ? "Ej.: 25" : "Ej.: Café"}
           value={value}
           onChange={(e) => onValue(e.target.value)}
-          className="w-full rounded-xl border border-gray-300 px-4 py-2.5 focus:border-indigo-600 focus:ring-indigo-600"
+          className="w-full rounded-xl border border-ink-500 px-4 py-2.5 focus:border-brand focus:ring-brand"
         />
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-300">{error}</p>}
     </div>
   );
 };
@@ -135,18 +135,18 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
 
   return (
     <Dialog open={open} handler={onClose} size="sm" className="max-h-[90vh] overflow-y-auto">
-      <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-        <h3 className="text-lg font-semibold text-gray-900">
+      <div className="flex items-center justify-between border-b border-ink-600 px-6 py-4">
+        <h3 className="text-lg font-semibold text-white">
           {initial ? "Editar balota" : "Nueva balota"}
         </h3>
-        <button type="button" onClick={onClose} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" aria-label="Cerrar">
+        <button type="button" onClick={onClose} className="rounded-lg p-1 text-mist hover:bg-white/10" aria-label="Cerrar">
           <XMarkIcon className="h-5 w-5" />
         </button>
       </div>
 
-      <div className="flex flex-col gap-6 px-6 py-5 text-gray-700">
+      <div className="flex flex-col gap-6 px-6 py-5 text-gray-200">
         <div>
-          <p className="mb-2 text-sm font-semibold text-gray-900">En el cartón</p>
+          <p className="mb-2 text-sm font-semibold text-white">En el cartón</p>
           <ValueInput
             type={carton.type}
             value={carton.value}
@@ -157,19 +157,19 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-semibold text-gray-900">En la balota</p>
+          <p className="mb-2 text-sm font-semibold text-white">En la balota</p>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={sameBallot}
               onChange={(e) => setSameBallot(e.target.checked)}
-              className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
+              className="rounded border-ink-500 text-brand focus:ring-brand"
             />
             Igual que en el cartón
           </label>
           {!sameBallot && (
             <div className="mt-3">
-              <p className="mb-2 text-xs text-gray-500">
+              <p className="mb-2 text-xs text-mist">
                 Útil para trivias: la balota muestra una pista y el cartón la respuesta.
               </p>
               <ValueInput
@@ -187,13 +187,13 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
           <button
             type="button"
             onClick={() => setShowPositions((s) => !s)}
-            className="text-sm font-semibold text-indigo-600 hover:text-indigo-500"
+            className="text-sm font-semibold text-brand hover:text-white"
           >
             {showPositions ? "Ocultar casillas fijas" : "Fijar casillas (opcional)"}
           </button>
           {showPositions && (
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className={`grid ${GRID_COLS[side]} w-40 shrink-0 gap-1 rounded-lg bg-gray-900 p-2`}>
+              <div className={`grid ${GRID_COLS[side]} w-40 shrink-0 gap-1 rounded-lg bg-ink-950 p-2`}>
                 {Array.from({ length: side * side }, (_, i) => {
                   const free = disabledPositions.includes(i);
                   const on = positions.includes(i);
@@ -205,13 +205,13 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
                       onClick={() => togglePosition(i)}
                       aria-pressed={on}
                       className={`aspect-square rounded ${
-                        free ? "cursor-not-allowed bg-amber-400/60" : on ? "bg-indigo-500" : "bg-white hover:bg-indigo-100"
+                        free ? "cursor-not-allowed bg-brand/60" : on ? "bg-brand" : "bg-ink-800 hover:bg-brand/20"
                       }`}
                     />
                   );
                 })}
               </div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-mist">
                 Si marcas casillas, esta balota aparecerá en todos los cartones, en una de las
                 casillas marcadas. Sin marcar, se reparte al azar entre los cartones. Las
                 amarillas son celdas libres.
@@ -221,11 +221,11 @@ const ValueDialog = ({ open, onClose, initial, onSave, dimensions, disabledPosit
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-gray-100 px-6 py-4">
-        <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100">
+      <div className="flex justify-end gap-2 border-t border-ink-600 px-6 py-4">
+        <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-mist hover:bg-white/10">
           Cancelar
         </button>
-        <button type="button" onClick={save} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
+        <button type="button" onClick={save} className="k-btn px-4 py-2.5">
           {initial ? "Guardar balota" : "Agregar balota"}
         </button>
       </div>

@@ -33,7 +33,7 @@ const ColorList = ({ colors, onChange, label }) => (
             type="button"
             onClick={() => onChange(colors.filter((_, j) => j !== i))}
             aria-label={`Quitar ${label.toLowerCase()} ${i + 1}`}
-            className="absolute -right-1.5 -top-1.5 rounded-full bg-gray-700 p-0.5 text-white hover:bg-red-600"
+            className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-500 p-0.5 text-white hover:bg-red-600"
           >
             <XMarkIcon className="h-2.5 w-2.5" />
           </button>
@@ -45,7 +45,7 @@ const ColorList = ({ colors, onChange, label }) => (
         type="button"
         onClick={() => onChange([...colors, colors[colors.length - 1]])}
         aria-label={`Agregar ${label.toLowerCase()}`}
-        className="flex h-9 w-9 items-center justify-center rounded-lg border border-dashed border-gray-300 text-gray-500 hover:border-gray-400 hover:text-gray-700"
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-dashed border-ink-500 text-mist hover:border-mist hover:text-white"
       >
         <PlusIcon className="h-4 w-4" />
       </button>
@@ -73,12 +73,12 @@ const HeaderColumnImages = ({ images, letters, onChange }) => {
         <span key={i} className="relative">
           <label
             title={images[i] ? "Cambiar imagen" : `Imagen para la columna ${i + 1}`}
-            className="flex h-14 w-14 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 hover:border-gray-400"
+            className="flex h-14 w-14 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-ink-500 bg-ink-900 hover:border-mist"
           >
             {images[i] ? (
               <img src={images[i]} alt="" className="h-full w-full object-contain" />
             ) : (
-              <span className="flex flex-col items-center leading-none text-gray-400">
+              <span className="flex flex-col items-center leading-none text-mist">
                 <span className="text-lg font-bold">{letter || "–"}</span>
                 <PhotoIcon className="mt-0.5 h-3.5 w-3.5" />
               </span>
@@ -90,7 +90,7 @@ const HeaderColumnImages = ({ images, letters, onChange }) => {
               type="button"
               onClick={() => setAt(i, "")}
               aria-label={`Quitar imagen de la columna ${i + 1}`}
-              className="absolute -right-1.5 -top-1.5 rounded-full bg-gray-700 p-0.5 text-white hover:bg-red-600"
+              className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-500 p-0.5 text-white hover:bg-red-600"
             >
               <XMarkIcon className="h-2.5 w-2.5" />
             </button>
@@ -205,17 +205,17 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField, advanced = t
                 onClick={() => applyPreset(preset)}
                 aria-pressed={active}
                 className={`rounded-xl border-2 p-2 text-left transition ${
-                  active ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:border-gray-300"
+                  active ? "border-brand bg-brand/10" : "border-ink-600 hover:border-mist"
                 }`}
               >
                 <PresetThumb preset={preset} />
-                <span className="mt-1.5 block text-sm font-semibold text-gray-900">{preset.label}</span>
+                <span className="mt-1.5 block text-sm font-semibold text-white">{preset.label}</span>
               </button>
             );
           })}
         </div>
         {activePreset === "custom" && (
-          <p className="mt-3 text-sm text-gray-500">Estás usando un estilo personalizado.</p>
+          <p className="mt-3 text-sm text-mist">Estás usando un estilo personalizado.</p>
         )}
       </SectionCard>
 
@@ -223,7 +223,7 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField, advanced = t
       <>
       <SectionCard>
         <SectionTitle title="Números" hint="Cómo se ven los valores de texto y número de las casillas." />
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-ink-600">
           <Field label="Fuente" stacked>
             <div className="flex flex-wrap gap-2">
               {CARD_FONTS.map((f) => (
@@ -234,13 +234,13 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField, advanced = t
                   aria-pressed={gs.font === f.id}
                   title={f.label}
                   className={`flex min-w-[5.5rem] flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 border-2 transition ${
-                    gs.font === f.id ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:border-gray-300"
+                    gs.font === f.id ? "border-brand bg-brand/10" : "border-ink-600 hover:border-mist"
                   }`}
                 >
-                  <span className="text-xl leading-tight text-gray-900" style={{ fontFamily: f.family, fontWeight: f.weight, fontVariantNumeric: "lining-nums" }}>
+                  <span className="text-xl leading-tight text-white" style={{ fontFamily: f.family, fontWeight: f.weight, fontVariantNumeric: "lining-nums" }}>
                     42
                   </span>
-                  <span className="whitespace-nowrap text-[11px] leading-none text-gray-500">{f.label}</span>
+                  <span className="whitespace-nowrap text-[11px] leading-none text-mist">{f.label}</span>
                 </button>
               ))}
             </div>
@@ -275,7 +275,7 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField, advanced = t
 
       <SectionCard>
         <SectionTitle title="Casillas" hint="Fondo, bordes y separación de la cuadrícula." />
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-ink-600">
           <Field label="Fondo de la casilla">
             <ColorInput value={gs.cell_bg} label="Fondo de la casilla" onChange={(c) => setStyle("cell_bg", c)} />
             <Slider value={gs.cell_opacity} min={0} max={1} step={0.05} unit="%" onChange={(v) => setStyle("cell_opacity", v)} />
@@ -313,14 +313,14 @@ const GridStyleEditor = ({ appearance, side, updateBingo, setField, advanced = t
           }
         />
         {gs.header_enabled && (
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-ink-600">
             <Field label="Letras" hint={`Una por columna (${side}). Las columnas con imagen la muestran en su lugar.`}>
               <input
                 type="text"
                 value={gs.header_text}
                 maxLength={side}
                 onChange={(e) => setStyle("header_text", e.target.value.toUpperCase())}
-                className="w-32 rounded-lg border border-gray-300 px-3 py-1.5 font-semibold tracking-[0.3em] focus:border-indigo-600 focus:ring-indigo-600"
+                className="w-32 rounded-lg border border-ink-500 px-3 py-1.5 font-semibold tracking-[0.3em] focus:border-brand focus:ring-brand"
               />
             </Field>
             <Field

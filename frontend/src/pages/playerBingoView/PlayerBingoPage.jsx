@@ -14,6 +14,7 @@ import bingoCardboardService from "../../services/bingoCardboardService";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
 import { stageBackgroundStyle } from "../../utils/stageBackground";
+import { PoweredBy } from "../../components/Brand";
 import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { ClaimSpotlight } from "../../components/Bingo/Claims";
@@ -526,7 +527,7 @@ export const PlayerBingoPage = () => {
         style={stageBackgroundStyle()}
       >
         <p className="text-xl font-semibold text-white">No encontramos la sala «{bingoCode}».</p>
-        <Link to="/jugar" className="rounded-xl bg-green-600 px-5 py-2.5 font-semibold text-white hover:bg-green-500">
+        <Link to="/jugar" className="k-btn px-5 py-2.5">
           Probar con otro código
         </Link>
       </div>
@@ -663,6 +664,7 @@ export const PlayerBingoPage = () => {
           <Panel title="Actividad">
             <ActivityFeed logs={logs} />
           </Panel>
+          <PoweredBy className="shrink-0 self-center" />
         </aside>
       </div>
 
@@ -677,7 +679,7 @@ export const PlayerBingoPage = () => {
           <Squares2X2Icon className="h-5 w-5" />
           <span className="text-[10px] font-semibold">Balotas</span>
           {gameStarted && (
-            <span className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-amber-400 px-1 text-xs font-bold text-[#451a03]">
+            <span className="absolute -right-1 -top-1 min-w-[1.25rem] rounded-full bg-brand px-1 text-xs font-bold text-ink-950">
               {ballotsHistory.length}
             </span>
           )}
@@ -691,6 +693,9 @@ export const PlayerBingoPage = () => {
         <div className="mt-4">{cardActions}</div>
         <h3 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-white/50">Actividad</h3>
         <ActivityFeed logs={logs} />
+        <div className="mt-5 text-center">
+          <PoweredBy />
+        </div>
       </Sheet>
     </div>
   );

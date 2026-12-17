@@ -55,8 +55,28 @@ const CLASSIC = {
   header_text_color: "#ffffff",
 };
 
+// Estilo de los bingos nuevos: marca Kinemo. Sin fila de letras, porque el título
+// por defecto (public/kinemo/carton-banner.svg) ya trae B-I-N-G-O.
+export const KINEMO_STYLE = {
+  preset: "kinemo",
+  number_colors: ["#0B0E16"],
+  cell_bg: "#F0EDE5",
+  cell_opacity: 1,
+  cell_border_color: "#F0EDE5",
+  cell_radius: 2,
+  marked_color: "#F07F09",
+  header_colors: ["#F49A32"],
+  header_text_color: "#0B0E16",
+};
+
 // Cada estilo predefinido rellena grid_style y, opcionalmente, el color de fondo.
 export const CARD_PRESETS = [
+  {
+    id: "kinemo",
+    label: "Kinemo",
+    background_color: "#12151F",
+    style: { ...CLASSIC, ...KINEMO_STYLE },
+  },
   {
     id: "classic",
     label: "Clásico",

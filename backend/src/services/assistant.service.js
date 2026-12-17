@@ -20,7 +20,7 @@ const MAX_TOOL_ROUNDS = 8;
 const MAX_BALLOTS = 500;
 const MAX_TEXT = 40;
 const SIZES = ["3x3", "4x4", "5x5"];
-const STYLE_PRESETS = ["classic", "grunge", "neon", "street", "retro"];
+const STYLE_PRESETS = ["kinemo", "classic", "grunge", "neon", "street", "retro"];
 // Balotas que se recomiendan según el tamaño del cartón (igual que el editor).
 const DEFAULT_BALLOTS = { 3: 40, 4: 55, 5: 70 };
 
@@ -190,7 +190,7 @@ const TOOLS = [
   {
     name: "set_style",
     description:
-      "Aplica un estilo predefinido al cartón: classic (limpio, sin fila de letras), grunge (oscuro, fila B-I-N-G-O), neon (fiesta nocturna, brillos), street (urbano, colorido), retro (cálido, vintage). Opcionalmente cambia el color de fondo del cartón (hex #rrggbb) después del estilo.",
+      "Aplica un estilo predefinido al cartón: kinemo (marca Kinemo: azul noche y naranja), classic (limpio, sin fila de letras), grunge (oscuro, fila B-I-N-G-O), neon (fiesta nocturna, brillos), street (urbano, colorido), retro (cálido, vintage). Opcionalmente cambia el color de fondo del cartón (hex #rrggbb) después del estilo.",
     parametersJsonSchema: obj(
       {
         preset: { type: "string", enum: STYLE_PRESETS },
