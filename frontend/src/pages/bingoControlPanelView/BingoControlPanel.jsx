@@ -31,8 +31,7 @@ import { JoinQr, JoinQrScreen } from "../../components/Bingo/JoinQr";
 import { PoweredBy } from "../../components/Brand";
 import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
-import { BingoCardDialog } from "./components/BingoCardDialog";
-import { BingoCardInputDialog } from "./components/BingoCardInputDialog";
+import { BingoCardDialog, BingoCardSearchDialog } from "./components/BingoCardDialog";
 import { ElasticPulse, GameBanner } from "../../components/Bingo/GameMoment";
 import { MOMENT, useGameMoment } from "../../components/Bingo/useGameMoment";
 
@@ -304,6 +303,7 @@ export const BingoControlPanel = () => {
   const closeQr = useCallback(() => setQrOpen(false), []);
 
   const closeCardboard = useCallback(() => setViewCode(null), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   const viewCardboard = (code) => {
     setSpotlight(null);
@@ -485,7 +485,16 @@ export const BingoControlPanel = () => {
           onClose={closeCardboard}
         />
       )}
-      {searchOpen && <BingoCardInputDialog bingoId={bingoId} isOpen={searchOpen} onClose={() => setSearchOpen(false)} />}
+      {searchOpen && (
+        <BingoCardSearchDialog
+          bingoId={bingoId}
+          values={values}
+          drawnIds={history}
+          figureIndexes={figureIndexes}
+          appearance={bingo?.bingo_appearance}
+          onClose={closeSearch}
+        />
+      )}
     </div>
   );
 };
