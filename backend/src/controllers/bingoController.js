@@ -200,12 +200,22 @@ class BingoController {
 
     pendingClaims.add(claimKey);
     const bingoId = String(bingo._id);
-    customEmitter.emit("sangBingo", { bingoId, userId, status: "Validando", cardboardCode });
+    // Hora del servidor: decide quién cantó primero aunque canten varios a la vez.
+    const claimedAt = Date.now();
+    const historyBallots = bingo.history_of_ballots || [];
+    const ballotsDrawn = historyBallots.length;
+    customEmitter.emit("sangBingo", {
+      bingoId,
+      userId,
+      status: "Validando",
+      cardboardCode,
+      claimedAt,
+      ballotsDrawn,
+    });
 
     // Ganador si cada casilla de la figura está deshabilitada o su balota ya salió.
     // Sin figura configurada nadie puede ganar (antes `[].every` daba true).
     const figure = bingo.bingo_figure?.index_to_validate || [];
-    const historyBallots = bingo.history_of_ballots || [];
     const esGanador =
       figure.length > 0 &&
       figure.every((indiceFigura) => {
@@ -215,6 +225,11 @@ class BingoController {
           (square.value === "Disabled" || historyBallots.includes(square._id))
         );
       });
+
+    // El puesto se fija al recibir el canto, en el orden de llegada al servidor.
+    const ranking = esGanador
+      ? rankWinner(bingoId, historyBallots, cardboardCode || userId, userId)
+      : null;
 
     sendResponse(res, 202, null, "Validando bingo.");
     BingoRoundService.quietly(() =>
@@ -228,6 +243,10 @@ class BingoController {
         userId,
         status: esGanador,
         cardboardCode,
+        claimedAt,
+        ballotsDrawn,
+        winnerRank: ranking?.rank ?? null,
+        firstWinner: ranking?.first ?? null,
       });
     }, SANG_BINGO_DELAY_MS);
   }
@@ -235,5 +254,27 @@ class BingoController {
 
 const SANG_BINGO_DELAY_MS = 10000;
 const pendingClaims = new Set();
+
+// Orden de los ganadores de la partida en curso, en memoria (una sola instancia).
+// bingoId -> { first: primera balota de la partida, ranks: Map<cartón, puesto>, firstName }
+const winnersByBingo = new Map();
+
+function rankWinner(bingoId, history, cardKey, name) {
+  const first = String(history[0] || "");
+  let round = winnersByBingo.get(bingoId);
+  if (!round || round.first !== first) {
+    round = { first, ranks: new Map(), firstName: null };
+    winnersByBingo.set(bingoId, round);
+  }
+  // Un cartón que vuelve a cantar conserva su puesto.
+  if (!round.ranks.has(cardKey)) round.ranks.set(cardKey, round.ranks.size + 1);
+  if (!round.firstName) round.firstName = name;
+  return { rank: round.ranks.get(cardKey), first: round.firstName };
+}
+
+// Al reiniciar (historial vacío) empieza otra clasificación.
+customEmitter.on("bingoState", ({ bingoId, history_of_ballots }) => {
+  if (!history_of_ballots?.length) winnersByBingo.delete(String(bingoId));
+});
 
 export default new BingoController();

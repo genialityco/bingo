@@ -8,7 +8,9 @@
 //   ballotsUpdate  { bingoId, history_of_ballots, bingo_figure, figureChanged, configChanged, updated_at, cards_updated_at }
 //                  (configChanged: el organizador editó valores, apariencia… hay que volver a pedir el bingo;
 //                  cards_updated_at distinto al del jugador: tiene un cartón nuevo, hay que volver a pedirlo)
-//   sangBingo      { bingoId, userId, status, cardboardCode }
+//   sangBingo      { bingoId, userId, status, cardboardCode, claimedAt, ballotsDrawn, winnerRank, firstWinner }
+//                  (claimedAt: hora del servidor al recibir el canto, decide el orden;
+//                  winnerRank y firstWinner solo en el resultado de un ganador: 1 = cantó primero)
 //   userConnected  { message }  (agrupado, como mucho uno cada JOIN_FLUSH_MS por sala)
 //   playersCount   { bingoId, count }  (jugadores conectados; mismo ritmo, solo si hubo entradas o salidas)
 //                  El ack de joinBingo también lo trae en `players`.

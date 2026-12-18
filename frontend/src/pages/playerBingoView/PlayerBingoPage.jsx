@@ -18,6 +18,7 @@ import { PoweredBy } from "../../components/Brand";
 import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { ClaimSpotlight } from "../../components/Bingo/Claims";
+import { claimFromEvent, ordinal } from "../../components/Bingo/claimUtils";
 import { MessageDialog } from "./components/MessageDialog";
 import { PlayerBingoCard } from "./components/PlayerBingoCard";
 import { ActivityFeed, BingoButton, DrawnBallots, NowPlaying, Panel, Sheet, Toast } from "./components/GamePanels";
@@ -50,9 +51,6 @@ const OTHER_WINNER_MS = 9000;
 const REFRESH_SPREAD_MS = 1500;
 
 const noLoading = () => {};
-
-const claimStatus = (status) =>
-  status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
 
 export const PlayerBingoPage = () => {
   const { user, userName } = useAuth();
@@ -317,10 +315,11 @@ export const PlayerBingoPage = () => {
   };
 
   const handleSangBingo = (data) => {
-    const { userId, status } = data;
+    const { userId } = data;
     // Por cartón y no por nombre: dos jugadores pueden llamarse igual.
     const isMe = data.cardboardCode ? data.cardboardCode === cardboardCode : userId === userNickname;
-    const claim = { user: userId, status: claimStatus(status), cardboardCode: data.cardboardCode, isMe };
+    const claim = { ...claimFromEvent(data), isMe };
+    const later = claim.rank > 1;
 
     if (claim.status === CLAIM.VALIDATING) playSound("validating");
     else if (claim.status === CLAIM.WINNER) playSound("winner");
@@ -334,7 +333,9 @@ export const PlayerBingoPage = () => {
         claim.status === CLAIM.VALIDATING
           ? "Cantaste bingo."
           : claim.status === CLAIM.WINNER
-            ? "¡Ganaste el bingo!"
+            ? later
+              ? `Completaste la figura (${ordinal(claim.rank)} lugar).`
+              : "¡Ganaste el bingo!"
             : "Tu cartón aún no completa la figura.",
       );
       return;
@@ -344,9 +345,9 @@ export const PlayerBingoPage = () => {
       showToast(`${userId} cantó bingo. Revisando su cartón…`, "warning", 6000);
       addLog(`${userId} cantó bingo.`);
     } else if (claim.status === CLAIM.WINNER) {
-      // Mi propia celebración no la tapa el anuncio de otro ganador.
-      setSpotlight((prev) => (prev?.isMe ? prev : claim));
-      addLog(`¡${userId} ganó el bingo!`);
+      // Ni mi celebración ni la del primer ganador las tapa quien cantó después.
+      setSpotlight((prev) => (prev?.isMe || (prev?.status === CLAIM.WINNER && later) ? prev : claim));
+      addLog(later ? `${userId} también completó la figura (${ordinal(claim.rank)} lugar).` : `¡${userId} ganó el bingo!`);
     } else {
       showToast(`A ${userId} le faltó. ¡Seguimos jugando!`, "info", 4000);
       addLog(`A ${userId} aún le falta.`);
