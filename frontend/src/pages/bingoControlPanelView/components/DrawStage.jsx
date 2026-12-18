@@ -7,6 +7,8 @@ import { ballColor, isLongText } from "../../../components/Bingo/ballUtils";
 // Intervalos del sorteo: una mezcla corta (~1 s) y tranquila que frena al final.
 const SHUFFLE_STEPS = [90, 100, 115, 135, 160, 195, 240];
 const PREVIOUS_SHOWN = 6;
+// La primera balota espera a que pase el letrero de "¡Empieza el bingo!".
+const START_LEAD_MS = 1500;
 
 // Tamaño de la balota principal según la pantalla (que quepa en una llamada a 16:9).
 const useHeroSize = () => {
@@ -93,6 +95,7 @@ export const DrawStage = ({
   sounds,
   logos = [],
   logosPlate = false,
+  onStart,
 }) => {
   const heroSize = useHeroSize();
   const reduceMotion = useReducedMotion();
@@ -111,7 +114,9 @@ export const DrawStage = ({
     setPhase("shuffling");
     const random = () => remaining[Math.floor(Math.random() * remaining.length)];
     const steps = reduceMotion ? [400] : SHUFFLE_STEPS;
-    let elapsed = 0;
+    const first = drawnCount === 0 && !!onStart;
+    if (first) onStart();
+    let elapsed = first ? START_LEAD_MS : 0;
     steps.forEach((ms, i) => {
       elapsed += ms;
       timers.current.push(
@@ -131,7 +136,7 @@ export const DrawStage = ({
         await onPick(picked);
       }, elapsed + 250)
     );
-  }, [phase, remaining, onPick, reduceMotion]);
+  }, [phase, remaining, onPick, reduceMotion, drawnCount, onStart]);
 
   // Barra espaciadora o Enter = sacar balota (salvo escribiendo o con un diálogo abierto).
   useEffect(() => {

@@ -33,6 +33,8 @@ import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { BingoCardDialog } from "./components/BingoCardDialog";
 import { BingoCardInputDialog } from "./components/BingoCardInputDialog";
+import { ElasticPulse, GameBanner } from "../../components/Bingo/GameMoment";
+import { MOMENT, useGameMoment } from "../../components/Bingo/useGameMoment";
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_SERVER_URL;
 
@@ -88,12 +90,15 @@ export const BingoControlPanel = () => {
   const [copied, setCopied] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState("");
+  // Letrero y rebote al entrar, al salir la primera balota y al reiniciar.
+  const { moment, trigger } = useGameMoment();
 
   const loadBingo = useCallback(async () => {
     try {
       const data = await bingoServices.getBingoById(bingoId, showLoading, hideLoading);
       setBingo(data);
       setHistory(data.history_of_ballots || []);
+      trigger(MOMENT.ENTER, { title: data.name || "¡Bingo!", eyebrow: "En vivo" });
       setSelectedFigure(data.bingo_figure?._id || data.bingo_figure || null);
       setFigures(await bingoFigureServices.getAllFigures());
     } catch (err) {
@@ -221,6 +226,31 @@ export const BingoControlPanel = () => {
     },
     [bingoId]
   );
+
+  // Primera balota sacada aquí: el letrero sale antes del sorteo (DrawStage espera).
+  const startedRef = useRef(false);
+  const onStart = useCallback(() => {
+    startedRef.current = true;
+    trigger(MOMENT.START);
+    soundsRef.current.start();
+  }, [trigger]);
+
+  // Empezó (desde otro dispositivo) o se reinició la partida: lo dice el historial.
+  const prevLengthRef = useRef(null);
+  useEffect(() => {
+    if (!bingo) return;
+    const prev = prevLengthRef.current;
+    prevLengthRef.current = history.length;
+    if (prev === null) return;
+    if (prev === 0 && history.length > 0 && !startedRef.current) {
+      trigger(MOMENT.START);
+      soundsRef.current.start();
+    } else if (prev > 0 && history.length === 0) {
+      trigger(MOMENT.RESTART);
+      soundsRef.current.restart();
+    }
+    if (history.length === 0) startedRef.current = false;
+  }, [history.length, bingo, trigger]);
 
   const restart = async () => {
     if (!window.confirm("¿Reiniciar el bingo? Empieza una partida nueva; esta queda guardada en el histórico. Si cambiaste el cartón o las balotas, los jugadores reciben cartones nuevos.")) return;
@@ -364,40 +394,47 @@ export const BingoControlPanel = () => {
       )}
 
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,34%)]">
-        <Panel className="flex min-h-[32rem] flex-col">
-          <DrawStage
-            current={current}
-            remaining={remaining}
-            history={drawnBallots}
-            drawnCount={history.length}
-            total={values.length}
-            onPick={onPick}
-            sounds={sounds}
-            joinUrl={joinUrl}
-            onShowQr={() => setQrOpen(true)}
-            logos={bingo?.bingo_appearance?.stage_logos}
-            logosPlate={!!bingo?.bingo_appearance?.stage_logos_plate}
-          />
-        </Panel>
+        <ElasticPulse moment={moment} waitForEnter className="flex min-h-[32rem] flex-col">
+          <Panel className="flex min-h-0 flex-1 flex-col">
+            <DrawStage
+              current={current}
+              remaining={remaining}
+              history={drawnBallots}
+              drawnCount={history.length}
+              total={values.length}
+              onPick={onPick}
+              sounds={sounds}
+              joinUrl={joinUrl}
+              onShowQr={() => setQrOpen(true)}
+              logos={bingo?.bingo_appearance?.stage_logos}
+              logosPlate={!!bingo?.bingo_appearance?.stage_logos_plate}
+              onStart={onStart}
+            />
+          </Panel>
+        </ElasticPulse>
 
         <div className="flex min-h-0 flex-col gap-4">
-          <Panel>
-            {bingo && (
-              <SelectFigure
-                figures={figures}
-                selectedFigure={selectedFigure}
-                setSelectedFigure={setSelectedFigure}
-                bingo={bingo}
-                dimensions={bingo.dimensions}
-              />
-            )}
-          </Panel>
+          <ElasticPulse moment={moment} waitForEnter delay={0.08}>
+            <Panel>
+              {bingo && (
+                <SelectFigure
+                  figures={figures}
+                  selectedFigure={selectedFigure}
+                  setSelectedFigure={setSelectedFigure}
+                  bingo={bingo}
+                  dimensions={bingo.dimensions}
+                />
+              )}
+            </Panel>
+          </ElasticPulse>
 
-          <Panel title="Tablero" className="flex min-h-[14rem] flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <BallotBoard values={values} drawnIds={history} />
-            </div>
-          </Panel>
+          <ElasticPulse moment={moment} waitForEnter delay={0.16} className="flex min-h-[14rem] flex-1 flex-col">
+            <Panel title="Tablero" className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <BallotBoard values={values} drawnIds={history} />
+              </div>
+            </Panel>
+          </ElasticPulse>
 
           <Panel
             title={`Cantos de bingo${claims.length ? ` · ${claims.length}` : ""}`}
@@ -420,6 +457,7 @@ export const BingoControlPanel = () => {
         </div>
       </main>
 
+      <GameBanner moment={moment} />
       <ClaimSpotlight
         claim={spotlight}
         onClose={closeSpotlight}

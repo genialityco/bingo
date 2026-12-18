@@ -47,6 +47,34 @@ export const playReveal = (ctx, out, at) => {
   });
 };
 
+// Empieza la partida: redoble que acelera y fanfarria (do mayor) que termina en acorde.
+export const playStart = (ctx, out, at) => {
+  let t = at;
+  let step = 0.085;
+  for (let i = 0; i < 10; i++) {
+    tone(ctx, out, { type: "triangle", from: 190, to: 110, at: t, length: 0.05, volume: 0.08 + i * 0.015 });
+    t += step;
+    step *= 0.9;
+  }
+  const fanfare = at + 0.62;
+  [392, 523.25, 659.25].forEach((note, i) => {
+    tone(ctx, out, { type: "triangle", from: note, at: fanfare + i * 0.11, length: 0.18, volume: 0.2 });
+  });
+  [523.25, 659.25, 783.99, 1046.5].forEach((note) => {
+    tone(ctx, out, { type: "triangle", from: note, at: fanfare + 0.36, length: 1.2, volume: 0.11 });
+  });
+  tone(ctx, out, { from: 160, to: 55, at: fanfare + 0.36, length: 0.4, volume: 0.4 });
+};
+
+// Nueva partida: barrido hacia abajo ("se vacía el tablero") y arpegio que vuelve a subir.
+export const playRestart = (ctx, out, at) => {
+  tone(ctx, out, { from: 1200, to: 180, at, length: 0.45, volume: 0.14 });
+  tone(ctx, out, { type: "triangle", from: 600, to: 90, at, length: 0.45, volume: 0.08 });
+  [329.63, 392, 523.25, 659.25, 783.99].forEach((note, i) => {
+    tone(ctx, out, { type: "triangle", from: note, at: at + 0.5 + i * 0.08, length: i === 4 ? 0.9 : 0.3, volume: 0.18 });
+  });
+};
+
 export const useDrawSounds = () => {
   const [muted, setMuted] = useState(readMuted);
   const ctxRef = useRef(null);
@@ -107,6 +135,8 @@ export const useDrawSounds = () => {
       toggle,
       tick: (progress) => play(playTick, progress),
       reveal: () => play(playReveal),
+      start: () => play(playStart),
+      restart: () => play(playRestart),
       winner: playWinner,
     }),
     [muted, toggle, play, playWinner]

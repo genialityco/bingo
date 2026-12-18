@@ -19,6 +19,8 @@ import { syncCard } from "../../utils/cardValues";
 import { CLAIM } from "../../components/Bingo/ballUtils";
 import { ClaimSpotlight } from "../../components/Bingo/Claims";
 import { claimFromEvent, ordinal } from "../../components/Bingo/claimUtils";
+import { ElasticPulse, GameBanner } from "../../components/Bingo/GameMoment";
+import { MOMENT, useGameMoment } from "../../components/Bingo/useGameMoment";
 import { MessageDialog } from "./components/MessageDialog";
 import { PlayerBingoCard } from "./components/PlayerBingoCard";
 import { ActivityFeed, BingoButton, DrawnBallots, NowPlaying, Panel, Sheet, Toast } from "./components/GamePanels";
@@ -79,6 +81,9 @@ export const PlayerBingoPage = () => {
   // Interfaz
   const [toast, setToast] = useState(null);
   const [spotlight, setSpotlight] = useState(null);
+  // Letrero y rebote del cartón al entrar, al salir la primera balota y al reiniciar.
+  const { moment, trigger: triggerMoment } = useGameMoment();
+  const enteredRef = useRef(false);
   const [myClaimPending, setMyClaimPending] = useState(false);
   const [logs, setLogs] = useState([]);
   const [players, setPlayers] = useState(null); // jugadores conectados
@@ -249,10 +254,10 @@ export const PlayerBingoPage = () => {
 
     if (history.length > 0 && previousLength === 0) {
       playSound("start");
-      showToast("¡Comenzó el juego!", "success");
+      triggerMoment(MOMENT.START);
     } else if (history.length === 0 && previousLength > 0) {
       playSound("restart");
-      showToast("El anfitrión reinició el bingo. ¡Nueva ronda!", "warning", 5000);
+      triggerMoment(MOMENT.RESTART);
       resetGame();
     }
 
@@ -509,6 +514,13 @@ export const PlayerBingoPage = () => {
 
   const closeSpotlight = useCallback(() => setSpotlight(null), []);
 
+  // Al llegar a la sala (una vez), con el nombre del bingo.
+  useEffect(() => {
+    if (!bingoConfig || enteredRef.current) return;
+    enteredRef.current = true;
+    triggerMoment(MOMENT.ENTER, { title: bingoConfig.name || "¡Bingo!" });
+  }, [bingoConfig, triggerMoment]);
+
   // El cartón se ajusta al espacio que queda en pantalla: siempre se ve completo.
   const isMobile = useIsMobile();
   const fullscreen = useFullscreen();
@@ -588,6 +600,7 @@ export const PlayerBingoPage = () => {
         onNewCardboard={createNewCardboard}
         getExistingCardboard={getExistingCardboard}
       />
+      <GameBanner moment={moment} />
       <Toast toast={toast} top={fullscreen.active ? "top-3" : "top-20"} />
       <ClaimSpotlight
         claim={spotlight}
@@ -625,27 +638,31 @@ export const PlayerBingoPage = () => {
             </button>
           </div>
 
-          <NowPlaying
-            current={current}
-            previous={previous}
-            drawnCount={ballotsHistory.length}
-            total={total}
-            figure={figure}
-            compact={isMobile}
-          />
+          <ElasticPulse moment={moment} delay={0.06} className="shrink-0">
+            <NowPlaying
+              current={current}
+              previous={previous}
+              drawnCount={ballotsHistory.length}
+              total={total}
+              figure={figure}
+              compact={isMobile}
+            />
+          </ElasticPulse>
 
           <div ref={cardAreaRef} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
             {bingoConfig && (
               <div ref={cardRef} style={{ width: cardWidth ?? "100%" }}>
-                <PlayerBingoCard
-                  bingoCard={bingoCard}
-                  rows={cardSide}
-                  cols={cardSide}
-                  bingoAppearance={bingoConfig.bingo_appearance}
-                  onMarkSquare={handleMarkSquare}
-                  cardboardCode={cardboardCode}
-                  fluid
-                />
+                <ElasticPulse moment={moment} waitForEnter delay={0.12}>
+                  <PlayerBingoCard
+                    bingoCard={bingoCard}
+                    rows={cardSide}
+                    cols={cardSide}
+                    bingoAppearance={bingoConfig.bingo_appearance}
+                    onMarkSquare={handleMarkSquare}
+                    cardboardCode={cardboardCode}
+                    fluid
+                  />
+                </ElasticPulse>
               </div>
             )}
           </div>
