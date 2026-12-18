@@ -303,6 +303,8 @@ export const BingoControlPanel = () => {
   }, [claims, spotlight]);
   const closeQr = useCallback(() => setQrOpen(false), []);
 
+  const closeCardboard = useCallback(() => setViewCode(null), []);
+
   const viewCardboard = (code) => {
     setSpotlight(null);
     setViewCode(code);
@@ -473,7 +475,15 @@ export const BingoControlPanel = () => {
       )}
 
       {viewCode && (
-        <BingoCardDialog isOpen={!!viewCode} onClose={() => setViewCode(null)} cardboardCode={viewCode} />
+        <BingoCardDialog
+          bingoId={bingoId}
+          cardboardCode={viewCode}
+          values={values}
+          drawnIds={history}
+          figureIndexes={figureIndexes}
+          appearance={bingo?.bingo_appearance}
+          onClose={closeCardboard}
+        />
       )}
       {searchOpen && <BingoCardInputDialog bingoId={bingoId} isOpen={searchOpen} onClose={() => setSearchOpen(false)} />}
     </div>
