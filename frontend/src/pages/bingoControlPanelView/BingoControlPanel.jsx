@@ -25,7 +25,8 @@ import { StageAnimation } from "./components/StageAnimation";
 import { DrawStage } from "./components/DrawStage";
 import { useDrawSounds } from "./components/useDrawSounds";
 import { BallotBoard } from "./components/BallotBoard";
-import { ClaimSpotlight, ClaimsList, claimKey } from "../../components/Bingo/Claims";
+import { ClaimSpotlight, ClaimsList } from "../../components/Bingo/Claims";
+import { claimFromEvent, claimKey, orderClaims, rankedWinners } from "../../components/Bingo/claimUtils";
 import { JoinQr, JoinQrScreen } from "../../components/Bingo/JoinQr";
 import { PoweredBy } from "../../components/Brand";
 import { syncCard } from "../../utils/cardValues";
@@ -37,9 +38,6 @@ const SOCKET_SERVER_URL = import.meta.env.VITE_SOCKET_SERVER_URL;
 
 const noLoading = () => {};
 const claimsKey = (bingoId) => `bingoClaims:${bingoId}`;
-
-const toClaimStatus = (status) =>
-  status === "Validando" ? CLAIM.VALIDATING : status ? CLAIM.WINNER : CLAIM.NOT_YET;
 
 const Panel = ({ title, action, children, className = "" }) => (
   <section className={`rounded-3xl bg-ink-950/45 p-4 ring-1 ring-white/10 backdrop-blur-md ${className}`}>
@@ -122,25 +120,29 @@ export const BingoControlPanel = () => {
     return next;
   };
 
+  const claimsRef = useRef(claims);
+  claimsRef.current = claims;
+
   const onSangBingo = useCallback((data) => {
-    const claim = {
-      user: data.userId,
-      status: toClaimStatus(data.status),
-      cardboardCode: data.cardboardCode || null,
-    };
-    setClaims((prev) => {
-      const same = (c) => claimKey(c) === claimKey(claim);
-      const old = prev.find(same);
-      const merged = { ...claim, cardboardCode: claim.cardboardCode || old?.cardboardCode || null };
-      return saveClaims(old ? prev.map((c) => (same(c) ? merged : c)) : [...prev, merged]);
-    });
+    const event = claimFromEvent(data);
+    // Lo que no trae el evento (p. ej. el puesto mientras se valida) se conserva.
+    const known = Object.fromEntries(Object.entries(event).filter(([, v]) => v != null));
+    const list = claimsRef.current;
+    const same = (c) => claimKey(c) === claimKey(event);
+    const old = list.find(same);
+    const claim = { ...old, ...known };
+    // La ref se adelanta al render: dos eventos seguidos no se pisan.
+    claimsRef.current = old ? list.map((c) => (same(c) ? claim : c)) : [...list, claim];
+    setClaims(saveClaims(claimsRef.current));
     if (claim.status === CLAIM.WINNER) soundsRef.current.winner();
-    // A un ganador en pantalla solo lo reemplaza otro ganador.
-    setSpotlight((prev) =>
-      prev && prev.status === CLAIM.WINNER && claim.status !== CLAIM.WINNER
-        ? prev
-        : claim
-    );
+    setSpotlight((prev) => {
+      if (!prev || claimKey(prev) === claimKey(claim)) return claim;
+      // El ganador en pantalla se queda: los que cantaron después aparecen en su celebración.
+      if (prev.status === CLAIM.WINNER) return prev;
+      // Si cantan varios a la vez, se muestra al primero (los demás, en la cola).
+      if (prev.status === CLAIM.VALIDATING && claim.status === CLAIM.VALIDATING) return prev;
+      return claim;
+    });
   }, [bingoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sala en tiempo real: "¡Bingo!" de los jugadores y balotas (por si se saca desde otro dispositivo).
@@ -252,7 +254,23 @@ export const BingoControlPanel = () => {
     else document.documentElement.requestFullscreen?.();
   };
 
-  const closeSpotlight = useCallback(() => setSpotlight(null), []);
+  // Al cerrar un anuncio, si quedan cantos por validar se muestra el siguiente.
+  const closeSpotlight = useCallback(
+    () =>
+      setSpotlight((prev) => {
+        const pending = orderClaims(claimsRef.current).find(
+          (c) => c.status === CLAIM.VALIDATING && (!prev || claimKey(c) !== claimKey(prev))
+        );
+        return pending || null;
+      }),
+    []
+  );
+  const validationQueue = useMemo(() => orderClaims(claims).filter((c) => c.status === CLAIM.VALIDATING), [claims]);
+  const laterWinners = useMemo(() => {
+    if (spotlight?.status !== CLAIM.WINNER) return [];
+    const rank = spotlight.rank || 1;
+    return rankedWinners(claims).filter((c) => c.rank > rank);
+  }, [claims, spotlight]);
   const closeQr = useCallback(() => setQrOpen(false), []);
 
   const viewCardboard = (code) => {
@@ -382,8 +400,8 @@ export const BingoControlPanel = () => {
           </Panel>
 
           <Panel
-            title={`Solicitudes de bingo${claims.length ? ` · ${claims.length}` : ""}`}
-            className="max-h-[30%] min-h-[8rem] overflow-y-auto"
+            title={`Cantos de bingo${claims.length ? ` · ${claims.length}` : ""}`}
+            className="max-h-[42%] min-h-[8rem] overflow-y-auto"
             action={
               claims.length > 0 && (
                 <button
@@ -409,6 +427,8 @@ export const BingoControlPanel = () => {
         appearance={bingo?.bingo_appearance}
         cells={winnerCard}
         figureIndexes={figureIndexes}
+        queue={validationQueue}
+        others={laterWinners}
       />
       {qrOpen && (
         <JoinQrScreen url={joinUrl} code={bingo.bingo_code} host={window.location.host} onClose={closeQr} />

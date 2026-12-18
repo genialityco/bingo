@@ -31,10 +31,33 @@ const Rays = ({ reduceMotion }) => (
 
 // Celebración a pantalla completa del ganador (anfitrión y jugadores).
 // cells/figureIndexes: cartón ganador con la figura resaltada (opcional).
-export const WinnerCelebration = ({ name, isMe, appearance, cells, figureIndexes, cardboardCode, actions }) => {
+// rank: puesto (1 = cantó primero); firstWinner: nombre del primero, para los demás puestos.
+// meta: hora del canto y balotas; others: ganadores que cantaron después ({ key, user, rank, gap }).
+export const WinnerCelebration = ({
+  name,
+  isMe,
+  appearance,
+  cells,
+  figureIndexes,
+  cardboardCode,
+  actions,
+  rank = 1,
+  firstWinner,
+  meta,
+  others = [],
+}) => {
   const reduceMotion = useReducedMotion();
   const side = cells ? Math.sqrt(cells.length) : 0;
-  const title = isMe ? "¡Ganaste!" : "¡Bingo!";
+  const isFirst = rank <= 1;
+  const title = isMe && isFirst ? "¡Ganaste!" : "¡Bingo!";
+  const firstName = firstWinner && firstWinner !== name ? firstWinner : "Otro jugador";
+  const message = isFirst
+    ? isMe
+      ? "¡Felicitaciones! Completaste la figura y cantaste antes que nadie."
+      : "Completó la figura y cantó antes que nadie."
+    : isMe
+      ? `Completaste la figura, pero ${firstName} cantó primero.`
+      : `También completó la figura, pero ${firstName} cantó primero.`;
   const pop = (delay) => ({
     initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: 40, scale: 0.7 },
     animate: { opacity: 1, y: 0, scale: 1 },
@@ -82,15 +105,44 @@ export const WinnerCelebration = ({ name, isMe, appearance, cells, figureIndexes
               </motion.span>
             ))}
           </h2>
+          <motion.span
+            {...pop(0.8)}
+            className={`mt-4 rounded-full px-4 py-1 text-sm font-bold uppercase tracking-[0.2em] ${
+              isFirst ? "bg-brand text-ink-950 shadow-[0_0_30px_rgba(244,154,50,.6)]" : "bg-white/15 text-white"
+            }`}
+          >
+            {isFirst ? "Primer bingo" : `${rank}.º lugar`}
+          </motion.span>
           <motion.p
             {...pop(0.9)}
-            className="mt-4 max-w-full break-words bg-gradient-to-b from-brand-light to-brand bg-clip-text pb-1 text-3xl font-black leading-tight text-transparent sm:text-5xl lg:text-6xl"
+            className="mt-3 max-w-full break-words bg-gradient-to-b from-brand-light to-brand bg-clip-text pb-1 text-3xl font-black leading-tight text-transparent sm:text-5xl lg:text-6xl"
           >
             {name}
           </motion.p>
           <motion.p {...pop(1.05)} className="mt-1 text-lg text-white/80">
-            {isMe ? "¡Felicitaciones! Completaste la figura." : "Completó la figura y ganó."}
+            {message}
           </motion.p>
+          {meta && (
+            <motion.p {...pop(1.1)} className="mt-1 text-sm tabular-nums text-white/50">
+              {meta}
+            </motion.p>
+          )}
+          {others.length > 0 && (
+            <motion.div {...pop(0.2)} className="mt-4 w-full max-w-md">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/50">
+                También completaron la figura, pero cantaron después
+              </p>
+              <ul className="mt-2 flex flex-wrap justify-center gap-2">
+                {others.map((o) => (
+                  <li key={o.key} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-white">
+                    <span className="font-bold text-white/60">{o.rank}.º</span>
+                    <span className="max-w-[12rem] truncate font-semibold">{o.user}</span>
+                    {o.gap && <span className="tabular-nums text-white/50">{o.gap}</span>}
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          )}
           <motion.div {...pop(1.3)} className="mt-6 hidden justify-center gap-3 lg:flex">
             {actions}
           </motion.div>

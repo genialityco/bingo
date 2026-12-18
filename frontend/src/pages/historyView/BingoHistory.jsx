@@ -32,11 +32,28 @@ const Ballots = ({ ballots }) => (
   </ol>
 );
 
-const Claims = ({ claims, onView }) =>
-  claims.length ? (
+// Puesto de cada canto ganador por orden de llegada (un cartón que repite conserva el suyo).
+const winnerRanks = (claims) => {
+  const byCard = new Map();
+  const ranks = new Map();
+  for (const c of claims) {
+    if (!c.winner) continue;
+    const card = c.cardboard_code || c.playerName;
+    if (!byCard.has(card)) byCard.set(card, byCard.size + 1);
+    ranks.set(c._id, byCard.get(card));
+  }
+  return ranks;
+};
+
+const Claims = ({ claims, onView }) => {
+  const ranks = winnerRanks(claims);
+  return claims.length ? (
     <ul className="divide-y divide-ink-600">
       {claims.map((c) => (
-        <li key={c._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+        <li
+          key={c._id}
+          className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-3 ${ranks.get(c._id) === 1 ? "-mx-3 bg-brand/10 px-3" : ""}`}
+        >
           {c.figure?.image && (
             <img
               src={c.figure.image}
@@ -54,11 +71,15 @@ const Claims = ({ claims, onView }) =>
           </div>
           <span
             className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-              c.winner ? "bg-green-500/20 text-green-200" : "bg-ink-700 text-mist"
+              ranks.get(c._id) === 1
+                ? "bg-brand text-ink-950"
+                : c.winner
+                  ? "bg-green-500/20 text-green-200"
+                  : "bg-ink-700 text-mist"
             }`}
           >
             {c.winner && <TrophyIcon className="h-3.5 w-3.5" />}
-            {c.winner ? "Ganó" : "No completó"}
+            {!c.winner ? "No completó" : ranks.get(c._id) === 1 ? "Primer bingo" : `Completó · ${ranks.get(c._id)}.º lugar`}
           </span>
           {c.cardboard_code && (
             <button
@@ -75,6 +96,7 @@ const Claims = ({ claims, onView }) =>
   ) : (
     <Empty>Nadie cantó bingo en esta partida.</Empty>
   );
+};
 
 const Cards = ({ cards, claims, onView }) => {
   const [query, setQuery] = useState("");
